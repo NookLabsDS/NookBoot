@@ -1,0 +1,6 @@
+Conto alla rovescia e musiche: arrangiamenti NookLabs di melodie tradizionali, creati con scripts/suoni.py
+e suonati con FluidR3 GM, Copyright (c) 2000-2002, 2008 Frank Wen, licenza MIT.
+
+scatto-otturatore.mp3 e scatto-raffica.mp3: da "camera-shutter" di horsthorstensen (freesound.org),
+raccolta sound-theme-freedesktop, licenza CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+Modifiche: silenzio iniziale tolto, conversione in MP3, ripetizione per la raffica. Restano sotto la stessa licenza.
