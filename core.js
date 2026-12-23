@@ -21,7 +21,7 @@ const DEFAULTS = {
   logo: '', background: '', overlayL: '', overlayP: '',
   chroma: false, keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
   printOn: true, printer: '', paper: '10x15', autoPrint: false, maxCopies: 3, zoom: 100,
-  repo: 'NookLabsDS/NookBooth',
+  repo: 'NookLabsDS/NookBoot',
   shareOn: true, sharePort: 8095, shareIp: '', wifiName: '', wifiPass: '',
 };
 
