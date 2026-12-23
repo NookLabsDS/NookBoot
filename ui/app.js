@@ -625,7 +625,7 @@ const TABS = {
     return [...head('Grafica', 'Qui sotto cambi ogni modello da solo. Più giù trovi il tema generale, che vale per tutto il resto.'),
       row('Modelli', el('div', {}, lay, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Crea un modello', () => editLayout(), 'btn'))), 'Tocca un modello per mostrarlo o nasconderlo agli ospiti: quelli attivi hanno il bordo verde. Modifica cambia sfondo, cornice, logo e numero di foto.'),
       row('Tema generale', themes),
-      row('Titolo', text('eventName')), row('Mostra la seconda riga', tick2('subOn')), row('Seconda riga', text('eventSub')), row('Scrivi la data', tick2('date')),
+      row('Titolo', text('eventName')), row('Mostra il titolo', tick2('titleOn'), 'Sui fogli. Sulla schermata iniziale resta.'), row('Mostra la seconda riga', tick2('subOn')), row('Seconda riga', text('eventSub')), row('Scrivi la data', tick2('date')),
       row('Carattere del titolo', fontPick(() => C.font, () => C.eventName, (k) => { set('font', k); applyTheme(); })), row('Grandezza del titolo', range('titleSize', 50, 130)),
       row('Decorazione', select('decor', Object.entries(DECOR))),
       row(TITLE, tints(C.titleColor, (v) => set('titleColor', v))), row(SUB, tints(C.subColor, (v) => set('subColor', v)), 'Sui fogli. Auto segue il tema e resta leggibile sulle foto.'),
@@ -871,7 +871,7 @@ function editLayout(id) {
       row('Decorazione', pick('decor', Object.entries(DECOR))),
       row('Bordo delle foto', el('input', { type: 'range', min: 0, max: 24, value: val('border'), oninput: (e) => put('border', +e.target.value) })),
       row('Angoli tondi', el('input', { type: 'checkbox', checked: val('round'), onchange: (e) => put('round', e.target.checked) })),
-      row('Titolo', txt('eventName'), 'Vuoto: usa quello generale.'), row('Mostra la seconda riga', flag('subOn')), ...(val('subOn') ? [row('Seconda riga', txt('eventSub'))] : []), row('Mostra la data', flag('date')),
+      row('Mostra il titolo', flag('titleOn')), ...(val('titleOn') ? [row('Titolo', txt('eventName'), 'Vuoto: usa quello generale.')] : []), row('Mostra la seconda riga', flag('subOn')), ...(val('subOn') ? [row('Seconda riga', txt('eventSub'))] : []), row('Mostra la data', flag('date')),
       row(TITLE, tints(val('titleColor'), (v) => put('titleColor', v))), row(SUB, tints(val('subColor'), (v) => put('subColor', v)), 'Il riquadro in fondo apre tutti i colori.'),
       row('Carattere del titolo', fontPick(() => val('font'), () => val('eventName'), (k) => put('font', k))),
       row('Colore bordo foto', col('ink')), row('Colore dettagli', col('accent')), row('Colore rami e abeti', col('deco')));

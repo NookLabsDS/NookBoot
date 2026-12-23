@@ -130,7 +130,9 @@ function fit(g, text, weight, fam, max, w) {
   return s + 2;
 }
 
+const written = (c) => (c.titleOn !== false && c.eventName) || (c.subOn !== false && c.eventSub) || c.date; // c'è almeno una scritta
 async function caption(g, b, c, over, H) {
+  if (!written(c) && !c.logo) return;
   const fam = family(c), snow = onSnow(c, b, H);
   const date = c.date ? new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const sub = [c.subOn === false ? '' : c.eventSub, date].filter(Boolean);
@@ -149,7 +151,7 @@ async function caption(g, b, c, over, H) {
   const shadow = (x) => { if (!plain) { g.shadowColor = bright(x) ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.9)'; g.shadowBlur = 24; } g.fillStyle = x; };
   shadow(title);
   if (!plain) { /* basta l'ombra */ }
-  else if (c.photoBg) { // su un'immagine un alone del tono opposto stacca le lettere
+  else if (c.photoBg && written(c)) { // su un'immagine un alone del tono opposto stacca le lettere
     const light = bright(title);
     g.save(); g.filter = `blur(${Math.round(b.h * 0.13)}px)`; g.globalAlpha = 0.62; g.fillStyle = light ? '#000' : '#fff';
     const m = Math.min(b.w * 0.94, b.h * 5); g.fillRect(b.x + (b.w - m) / 2, b.y + b.h * 0.12, m, b.h * 0.76); g.restore();
@@ -163,13 +165,16 @@ async function caption(g, b, c, over, H) {
   }
   const lines = tall ? sub : [sub.join('  ·  ')].filter(Boolean);
   const cx = box.x + box.w / 2;
-  const subS = Math.min(box.h * 0.2, 46);
+  const named = c.titleOn !== false; // senza titolo le altre righe crescono e stanno al centro
+  const subS = named ? Math.min(box.h * 0.2, 46) : Math.min(box.h * 0.3, 62);
   const block = lines.length * subS * 1.35;
   const ts = fit(g, c.eventName || ' ', 700, fam, Math.min((box.h - block) * 0.66, tall ? 120 : 130) * big, box.w);
-  const total = ts * 1.45 + block;
-  let y = box.y + (box.h - total) / 2 + ts * 0.72;
-  g.fillText(c.eventName, cx, y);
-  y += ts * 0.73 + subS * 0.66;
+  let y = box.y + (box.h - block) / 2 + subS * 0.66;
+  if (named) {
+    y = box.y + (box.h - ts * 1.45 - block) / 2 + ts * 0.72;
+    g.fillText(c.eventName, cx, y);
+    y += ts * 0.73 + subS * 0.66;
+  }
   shadow(second);
   for (const l of lines) { fit(g, l, 600, 'Bricolage', subS, box.w); g.fillText(l, cx, y); y += subS * 1.35; }
   g.restore();
@@ -201,7 +206,7 @@ export async function compose(layoutId, shots, base, filter = 'nessuno') {
     g.restore();
     if (c.border && !L.over) { g.lineWidth = c.border * (W < 1000 ? 0.8 : 1.3); g.strokeStyle = c.ink; shape(); g.stroke(); }
   });
-  if (L.shade && L.text && L.photos[0]) { // ombra in fondo alla foto, per leggere la scritta
+  if (L.shade && L.text && written(c) && L.photos[0]) { // ombra in fondo alla foto, per leggere la scritta
     const b = L.photos[0], y = L.text.y - H * 0.06, end = b.y + b.h, gr = g.createLinearGradient(0, y, 0, end);
     gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.68)'); g.fillStyle = gr; g.fillRect(b.x, y, b.w, Math.max(0, end - y));
   }
