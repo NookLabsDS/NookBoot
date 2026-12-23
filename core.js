@@ -146,11 +146,12 @@ handle('open-release', () => shell.openExternal(`https://github.com/${cfg.repo}/
 
 // ---------- reflex ----------
 handle('cam-start', async () => {
-  const ok = await cam.connect({ port: cfg.dccPort, exe: cfg.dccExe, method: cfg.dccMethod, folder: path.join(eventDir(), 'Originali') });
-  if (ok) { await cam.startLive(); win.focus(); }
+  const ok = await cam.start({ port: cfg.dccPort, exe: cfg.dccExe, method: cfg.dccMethod, folder: path.join(eventDir(), 'Originali') });
+  win.focus();
   return ok;
 });
-handle('cam-stop', () => (cam.live ? cam.stopLive() : null));
+handle('cam-stop', () => cam.stop());
+handle('cam-release', () => cam.release());
 handle('cam-capture', async () => {
   try {
     const f = await cam.capture({ noAf: cfg.noAf });

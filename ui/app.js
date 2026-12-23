@@ -505,7 +505,7 @@ const TABS = {
       row('Sorgente', select('source', [['dslr', 'Reflex Canon o Nikon via USB'], ['webcam', 'Webcam'], ['demo', 'Prova senza macchina']], async () => { openTab('camera'); await openSource(); }))];
     if (C.source === 'webcam') parts.push(row('Webcam', select('webcamId', list('videoinput'), openSource)));
     if (C.source === 'dslr') parts.push(
-      row('Collegamento', el('div', { className: 'row' }, btn('Collega di nuovo', () => openSource(), 'btn'), btn('Scatta una prova', async () => { toast('Scatto…'); const r = await api.camCapture(); toast(r.ok ? 'Scatto riuscito: la foto è nella cartella Originali' : 'Scatto non riuscito: ' + r.error, 8000); }, 'btn'))),
+      row('Collegamento', el('div', { className: 'row' }, btn('Collega di nuovo', () => openSource(), 'btn'), btn('Libera la macchina', async () => { toast('Chiudo gli altri programmi della macchina e riapro digiCamControl…', 9000); await api.camRelease(); await openSource(); }, 'btn'), btn('Scatta una prova', async () => { toast('Scatto…'); const r = await api.camCapture(); toast(r.ok ? 'Scatto riuscito: la foto è nella cartella Originali' : 'Scatto non riuscito: ' + r.error, 8000); }, 'btn'))),
       row('Metodo di scatto', select('dccMethod', [['auto', 'Automatico'], ['live', 'Dal live view (più veloce)'], ['stop', 'Chiudi il live view e scatta']]), 'Se lo scatto non parte o è lento, prova gli altri due.'),
       row('Scatta senza autofocus', tick2('noAf'), 'Consigliato: metti a fuoco una volta e sposta l\'obiettivo su MF. Vale per il metodo che chiude il live view.'),
       row('Porta digiCamControl', num('dccPort', 1, 65535)),

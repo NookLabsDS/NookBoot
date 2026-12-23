@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const names = ['info', 'save-cfg', 'printers', 'pick-image', 'pick-exe', 'open-folder', 'open-site', 'quit', 'kiosk', 'cam-start', 'cam-stop', 'cam-capture',
+const names = ['info', 'save-cfg', 'printers', 'pick-image', 'pick-exe', 'open-folder', 'open-site', 'quit', 'kiosk', 'cam-start', 'cam-stop', 'cam-release', 'cam-capture',
   'save-session', 'sessions', 'delete-session', 'qr', 'update-ready', 'update-check', 'update-install', 'open-release', 'print', 'print-pdf'];
 const api = {
   onFrame: (fn) => ipcRenderer.on('frame', (e, d) => fn(d)),

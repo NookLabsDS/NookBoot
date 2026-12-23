@@ -16,5 +16,5 @@ http.createServer((q,r)=>{const u=new URL(q.url,'http://x');const cmd=u.searchPa
  if(cmd==='LiveViewWnd_Show')live=true; if(cmd==='LiveViewWnd_Hide')live=false;
  if(cmd==='LiveView_Capture'&&mode==='ok')shoot();
  if(slc==='set'&&u.searchParams.get('param1')==='session.folder')folder=u.searchParams.get('param2');
- if(slc==='list')return ok('12345678'); if(/^capture/i.test(slc||''))shoot();
+ if(slc==='list')return ok(fs.existsSync(dir+'/nocam')?'OK':fs.existsSync(dir+'/noweb')?'<html>':'\n'); if(/^capture/i.test(slc||''))shoot();
  ok();}).listen(5513);
