@@ -19,6 +19,7 @@ const DEFAULTS = {
   modes: { photo: true, gif: true, boomerang: true, video: true },
   source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
   countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 60, sounds: true, volume: 80, voice: true, voiceName: 'sara', cheeseText: 'Sorridi! Cheese!', cheeseAt: 3, startText: 'Guardate l\'obiettivo!', readyText: 'Che bella foto!', countSound: 'bip', shotSound: 'otturatore', readyMusic: 'jingle', filters: true, gallery: true, pin: '1234', osk: true,
+  attract: true, attractAfter: 60, attractSecs: 6, attractPhotos: true, attractText: 'Tocca per iniziare', bgMusic: 'carillon', bgVol: 50, bgOwn: [], // schermo d'attesa
   fx: true, fxGuest: true, fxFixed: [], fxList: ['babbo', 'elfo', 'renna', 'albero', 'aureola', 'corona', 'sole', 'tondi', 'neve', 'alberiocchi', 'stelleocchi', 'nasorosso', 'carota', 'barbababbo', 'folti', 'manubrio', 'sciarpa', 'stelline'], // effetti sul viso
   custom: [], xmas: true, occasions: [], occasion: '',
   layouts: ['strisce', 'singola', 'griglia'],
@@ -133,6 +134,12 @@ handle('pick-image', async () => {
   fs.copyFileSync(src, path.join(assets(), name));
   return name;
 });
+handle('pick-audio', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Scegli la musica', filters: [{ name: 'Musica', extensions: ['mp3', 'm4a', 'wav', 'ogg', 'flac'] }], properties: ['openFile', 'multiSelections'] });
+  if (r.canceled) return [];
+  const out = path.join(assets(), 'Musica'); fs.mkdirSync(out, { recursive: true });
+  return r.filePaths.map((src) => { const name = safe(path.basename(src)).replace(/[#%?]/g, '_'); if (path.resolve(src) !== path.resolve(out, name)) fs.copyFileSync(src, path.join(out, name)); return name; });
+});
 handle('pick-exe', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Trova CameraControl.exe', filters: [{ name: 'digiCamControl', extensions: ['exe'] }], properties: ['openFile'] });
   return r.canceled ? '' : r.filePaths[0];
@@ -185,7 +192,7 @@ handle('cam-capture', async () => {
 });
 
 // ---------- salvataggio, condivisione, stampa ----------
-const FOLDERS = { photo: 'Foto', gif: 'GIF', boomerang: 'GIF', video: 'Video' };
+const FOLDERS = { photo: 'Foto', gif: 'GIF', boomerang: 'GIF', video: 'Video', film: 'Riepilogo' };
 handle('save-session', async ({ id, type, files }) => {
   if (!FOLDERS[type]) throw new Error('tipo non valido');
   const d = new Date();

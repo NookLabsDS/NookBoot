@@ -1,5 +1,6 @@
 import { STOCK, stockUrl, stockItem, formOf } from './stock.js';
-import { PHRASES, COUNT, SHOT, MUSIC, tickSound, shotSound, music, VOICES, italians, recorded, phrase, say, hush } from './sounds.js';
+import { PHRASES, COUNT, SHOT, MUSIC, tickSound, shotSound, music, VOICES, italians, recorded, phrase, say, hush, BACK, backUrl, backStart, backStop, backOn } from './sounds.js';
+import { makeFilm, pickBest, filmSeconds } from './film.js';
 import { arrange, holes, THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, frame, scene, family, fonts, backdrops, backdrop, Chroma } from './render.js';
 import { LOOK, READYMADE, snapshot } from './occasioni.js';
 import { EFFECTS, SLOTS, TOPICS, byTopic, drawEffects, effectIcon, Faces } from './effetti.js';
@@ -70,6 +71,7 @@ let fxNow = [], fxHold = 0; // effetti addosso adesso
     await sleep(Math.max(20, (performance.now() - t) * 0.6));
   }
 })();
+let fxPart = 'testa'; // parte del viso aperta nelle impostazioni
 const fxAllowed = () => Object.keys(EFFECTS).filter((k) => C.fxList.includes(k));
 const fxToggle = (list, id) => (list.includes(id) ? list.filter((k) => k !== id) : [...list.filter((k) => k !== '*' && EFFECTS[k].s !== EFFECTS[id].s), id]); // uno per parte del viso
 
@@ -122,7 +124,7 @@ const guest = $('#guest'), screen = $('#screen'), count = $('#count');
 let run = 0, idle, lastAct = 0, keyStart = null;
 const STOP = Symbol('stop');
 const check = (id) => { if (id !== run) throw STOP; };
-function show(mode, ...kids) { decorate(mode); homeStyle(mode); guest.className = mode === 'home' ? homeClass() : `${mode} shape-${C.homeShape}`; stage.className = (C.mirror ? 'mirror ' : '') + (mode === 'shooting' || mode === 'fx' ? 'fit' : ''); screen.replaceChildren(...kids.filter(Boolean)); clearTimeout(idle); keyStart = null; }
+function show(mode, ...kids) { if (!mode.startsWith('attesa')) endAttract(); decorate(mode); homeStyle(mode); guest.className = mode === 'home' ? homeClass() : `${mode} shape-${C.homeShape}`; stage.className = (C.mirror ? 'mirror ' : '') + (mode === 'shooting' || mode === 'fx' ? 'fit' : ''); screen.replaceChildren(...kids.filter(Boolean)); clearTimeout(idle); keyStart = null; }
 const backHome = (s) => { clearTimeout(idle); idle = setTimeout(home, s * 1000); };
 const press = (b, fn) => { b.onpointerdown = (e) => { if (e.button <= 0) fn(); }; b.onclick = (e) => { if (!e.detail) fn(); }; return b; }; // risponde appena si tocca, anche se il dito scivola
 // Se la schermata cambia mentre il dito è ancora giù, il resto del tocco non deve finire su ciò che appare sotto.
@@ -159,7 +161,7 @@ function applyTheme() {
 // Decorazioni delle schermate degli ospiti, disegnate una volta per tipo
 const deco = $('#deco');
 function decorate(mode) {
-  const kind = mode === 'home' ? 'home' : mode === 'solid' ? 'solid' : '';
+  const kind = mode === 'home' ? 'home' : mode === 'solid' || mode.startsWith('attesa') ? 'solid' : '';
   const L = homeLook(), photo = kind === 'solid' && (C.homeImage || C.background);
   deco.hidden = !kind || (L.decor === 'nessuna' && !photo);
   if (deco.hidden) return;
@@ -218,11 +220,38 @@ function peekStart(box) {
 }
 function peekStop() { if (!peek) return; peek = false; guest.hidden = true; document.body.insertBefore(guest, $('#picker')); }
 
+// ============ schermo d'attesa ============
+let slideT = null;
+function endAttract() { clearInterval(slideT); slideT = null; if (inGuest) backStop(); }
+const armAttract = () => { if (inGuest && C.attract) { clearTimeout(idle); idle = setTimeout(attract, C.attractAfter * 1000); } };
+$('#guest').addEventListener('pointerdown', () => { if (guest.classList.contains('home')) armAttract(); });
+async function attract() {
+  const id = ++run; let list = [], at = 0, turn = 0;
+  const refresh = async () => { list = C.attractPhotos ? (await api.sessions()).filter((s) => ['photo', 'gif', 'boomerang'].includes(s.type)).slice(0, 80) : []; };
+  await refresh(); if (id !== run || !inGuest) return;
+  const wall = el('div', { className: 'wall' }), touchIt = el('button', { className: 'wake', ariaLabel: C.attractText || 'Tocca per iniziare' });
+  const wake = () => { guard(); home(); };
+  press(touchIt, wake);
+  show('attesa' + (list.length ? '' : ' vuota'), wall, el('div', { className: 'call' }, C.homeTitleOn ? el('h1', { textContent: C.homeTitle || C.eventName }) : null, el('p', { textContent: C.attractText || 'Tocca per iniziare' })), touchIt);
+  keyStart = wake; backStart(C);
+  const next = async () => {
+    const n = ++turn; if (at >= list.length) { await refresh(); at = 0; } // a ogni giro entrano gli scatti nuovi
+    if (id !== run || !list.length) return;
+    guest.classList.remove('vuota');
+    const url = eventUrl(list[at++].files[0]), im = el('img', { src: url, alt: '' }); try { await im.decode(); } catch { return; }
+    if (id !== run || n !== turn) return;
+    const s = el('div', { className: 'slide' + (turn % 2 ? ' odd' : '') }, el('img', { src: url, alt: '', className: 'far' }), im); s.style.setProperty('--t', C.attractSecs + 2 + 's');
+    wall.append(s); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('on'))); setTimeout(() => { while (wall.childElementCount > 1 && wall.lastChild !== wall.firstChild && wall.firstChild !== s) wall.firstChild.remove(); }, 1300);
+  };
+  next(); slideT = setInterval(next, C.attractSecs * 1000);
+}
+
 function home() {
   run++; frozen = false; count.hidden = true; hush(); setBackdrop(null); fxNow = [];
   const ms = Object.keys(MODES).filter((m) => C.modes[m]);
   show('home', ...homeKids(ms));
   if (ms.length) keyStart = () => begin(ms[0]);
+  armAttract();
 }
 
 async function choose(title, items, id) {
@@ -244,14 +273,24 @@ async function pickEffects(id) {
   check(id);
   if (!C.fxGuest) { fxNow = C.fxFixed.filter((k) => EFFECTS[k]); return; }
   await new Promise((res, rej) => {
-    const items = [['', 'Niente', '✕'], ['*', 'A sorpresa', '?'], ...fxAllowed().map((k) => [k, EFFECTS[k].n])], strip = el('div', { className: 'fxs' });
-    const mark = () => strip.childNodes.forEach((b) => b.classList.toggle('on', b.dataset.k ? fxNow.includes(b.dataset.k) : !fxNow.length));
-    for (const [k, t, sign] of items) {
-      const b = el('button', { ariaLabel: t, onclick: () => { fxNow = !k ? [] : k === '*' ? (fxNow.includes('*') ? [] : ['*']) : fxToggle(fxNow, k); mark(); backHome(60); } }, sign ? el('b', { textContent: sign }) : effectIcon(k), el('span', { textContent: sign ? t : '' }));
-      b.dataset.k = k; strip.append(b);
-    }
-    show('fx', el('h2', { textContent: 'Vuoi un effetto?' }), strip, el('div', { className: 'big' }, btn('Annulla', home, 'sec'), btn('Pronti!', () => res())));
-    mark(); keyStart = () => res(); backHome(60);
+    const parts = Object.keys(SLOTS).filter((p) => fxAllowed().some((k) => EFFECTS[k].s === p)), strip = el('div', { className: 'fxs' }), list = el('div', { className: 'fxmenu', hidden: true });
+    let part = parts[0];
+    const worn = (p) => fxNow.find((k) => k !== '*' && EFFECTS[k].s === p);
+    const open = btn('', () => { list.hidden = !list.hidden; backHome(60); }, 'fxopen'), wild = btn('A sorpresa', () => { fxNow = fxNow.includes('*') ? [] : ['*']; mark(); }), none = btn('Togli tutto', () => { fxNow = []; mark(); });
+    const mark = () => { // etichetta, menù e disegni dicono sempre che cosa si ha addosso
+      open.textContent = SLOTS[part] + ' ▾'; wild.classList.toggle('on', fxNow.includes('*')); none.disabled = !fxNow.length; backHome(60);
+      list.replaceChildren(...parts.map((p) => el('button', { className: p === part ? 'on' : '', onclick: () => { part = p; list.hidden = true; fill(); } }, el('span', { textContent: SLOTS[p] }), worn(p) ? effectIcon(worn(p), 90) : null)));
+      strip.childNodes.forEach((b) => b.classList.toggle('on', b.dataset.k ? fxNow.includes(b.dataset.k) : !worn(part) && !fxNow.includes('*')));
+    };
+    const fill = () => {
+      strip.replaceChildren(...['', ...fxAllowed().filter((k) => EFFECTS[k].s === part)].map((k) => {
+        const b = el('button', { ariaLabel: k ? EFFECTS[k].n : 'Niente', onclick: () => { fxNow = k ? fxToggle(fxNow, k) : fxNow.filter((x) => x !== '*' && EFFECTS[x].s !== part); list.hidden = true; mark(); } }, ...(k ? [effectIcon(k)] : [el('b', { textContent: '✕' }), el('span', { textContent: 'Niente' })]));
+        b.dataset.k = k; return b;
+      })); strip.scrollLeft = 0; mark();
+    };
+    show('fx', el('div', { className: 'fxbar' }, el('div', { className: 'fxpick' }, open, list), wild, none), strip, el('div', { className: 'big' }, btn('Annulla', home, 'sec'), btn('Pronti!', () => res())));
+    fill();
+    keyStart = () => res(); backHome(60);
     const w = setInterval(() => { if (id !== run) { clearInterval(w); rej(STOP); } }, 200);
   });
 }
@@ -490,7 +529,7 @@ async function viewShot(list, i) {
     await api.deleteSession(s.id); const rest = list.filter((x) => x !== s); openTab('scatti');
     if (rest.length) viewShot(rest, Math.min(i, rest.length - 1)); else shut();
   }, 'btn');
-  side.append(el('p', { textContent: `${MODES[s.type]} delle ${new Date(s.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} · ${i + 1} di ${list.length}` }),
+  side.append(el('p', { textContent: `${NAMES[s.type]} delle ${new Date(s.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} · ${i + 1} di ${list.length}` }),
     el('div', { className: 'row' }, Object.assign(btn('‹ Prima', go(-1), 'btn'), { disabled: i === 0 }), Object.assign(btn('Dopo ›', go(1), 'btn'), { disabled: i === list.length - 1 })));
   if (s.files.length > 1) side.append(el('div', { className: 'row minis' }, ...s.files.map((f) => el('button', { onclick: () => put(f) }, mediaEl(f)))));
   const qr = el('div', { className: 'qr1' }); side.append(qr);
@@ -561,13 +600,13 @@ async function enter() {
   if (!ms) return toast('Attiva almeno una modalità nella scheda Evento');
   if (!live.src) toast('Attenzione: la macchina non è ancora pronta');
   await setBackdrop(null);
-  peekStop(); applyTheme(); inGuest = true; $('#operator').hidden = true; guest.hidden = false;
+  peekStop(); backStop(); filmStop = true; applyTheme(); inGuest = true; $('#operator').hidden = true; guest.hidden = false;
   await api.kiosk(true); home();
   if (C.fx) faces.load().catch((e) => console.error(e));
 }
 async function leave() {
   guard();
-  run++; clearTimeout(idle); inGuest = false; frozen = false; hush(); guest.hidden = true; count.hidden = true; $('#operator').hidden = false;
+  run++; clearTimeout(idle); endAttract(); backStop(); inGuest = false; frozen = false; hush(); guest.hidden = true; count.hidden = true; $('#operator').hidden = false;
   await api.kiosk(false); I = await api.info(); await previewBackdrop(); openTab(tab);
 }
 $('#start').onclick = () => { commit(); return enter(); };
@@ -726,6 +765,36 @@ async function newOccasion(name, look) {
 }
 const lookPic = async (look) => { const c = { ...C, ...snapshot(I.defaults), ...look }; return thumb((await compose(LAYOUTS.singola, [thumbShot], c)).share, 300); };
 
+// ============ riepilogo della serata ============
+let filmBusy = false, filmStop = false, filmCount = 30, filmMusic = null;
+const NAMES = { ...MODES, film: 'Video finale' };
+function recap(list) {
+  const shots = list.filter((s) => s.type !== 'film'), n = (t) => shots.filter((s) => s.type === t).length, prints = shots.reduce((a, s) => a + (s.prints || 0), 0);
+  if (!shots.length) return [];
+  const hours = {}; for (const s of shots) { const h = new Date(s.at).getHours(); hours[h] = (hours[h] || 0) + 1; }
+  const [top, many] = Object.entries(hours).sort((a, b) => b[1] - a[1])[0], clock = (s) => new Date(s.at).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const box = (v, t) => el('div', { className: 'stat' }, el('b', { textContent: v }), t), photos = shots.filter((s) => s.type === 'photo').length, film = list.find((s) => s.type === 'film');
+  const bar = el('progress', { max: 1, value: 0, hidden: true }), note = el('p', { className: 'lead', style: 'margin:10px 0 0' });
+  const say2 = () => { const k = Math.min(filmCount, photos); note.textContent = photos ? `${k} foto, circa ${Math.round(filmSeconds(k) / 5) * 5} secondi. Prima quelle più stampate, poi le altre lungo tutta la serata.` : 'Serve almeno una foto.'; };
+  const choice = el('div', { className: 'row bar' }, ...[15, 30, 60].map((k) => btn(`${k} foto`, (e) => { filmCount = k; choice.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); say2(); }, 'btn' + (filmCount === k ? ' on' : ''))));
+  const song = el('select', { onchange: (e) => { filmMusic = e.target.value; } }, ...Object.entries(BACK).map(([v, t]) => el('option', { value: v, textContent: t }))); song.value = filmMusic ?? C.bgMusic;
+  const make = btn(film ? 'Rifai il video finale' : 'Crea il video finale', async () => {
+    if (filmBusy) { filmStop = true; return; }
+    if (!photos) return toast('Serve almeno una foto');
+    const best = pickBest(shots, filmCount), dir = C.eventName; filmBusy = true; filmStop = false; make.textContent = 'Interrompi'; bar.hidden = false; note.textContent = 'Creo il video: dura quanto il filmato. Resta su questa scheda.';
+    try {
+      const f = await makeFilm({ cfg: homeLook(), urls: best.map((s) => eventUrl(s.files[0])), music: backUrl({ ...C, bgMusic: song.value }), end: [C.thanksText || 'Grazie!', `${shots.length} scatti insieme`], onProgress: (p) => { bar.value = p; }, stop: () => filmStop || tab !== 'scatti' || C.eventName !== dir });
+      if (!f) toast('Video interrotto');
+      else { const old = (await api.sessions()).find((s) => s.type === 'film'); await api.saveSession({ id: old?.id, type: 'film', files: [f] }); toast('Il video finale è pronto', 6000); }
+    } catch (e) { console.error(e); toast('Il video non è riuscito: ' + e.message, 9000); }
+    filmBusy = false; if (tab === 'scatti' && !inGuest) openTab(tab);
+  }, 'btn');
+  say2();
+  return [el('div', { className: 'stats' }, box(n('photo'), 'Foto'), box(n('gif') + n('boomerang'), 'GIF e boomerang'), box(n('video'), 'Video'), box(prints, 'Stampe'), box(`${top}-${(+top + 1) % 24}`, `Ora di punta, ${many} scatti`)),
+    el('p', { className: 'lead', textContent: `Primo scatto ${clock(shots[shots.length - 1])}, ultimo ${clock(shots[0])}.` }),
+    el('div', { className: 'filmbox' }, el('h3', { textContent: 'Video finale' }), choice, el('div', { className: 'row' }, el('span', { textContent: 'Musica' }), song), note, bar, el('div', { className: 'row', style: 'margin-top:12px' }, make, film ? btn('Guarda il video e il QR', () => viewShot(list, list.indexOf(film)), 'btn') : null))];
+}
+
 const TABS = {
   occasioni: ['Occasioni', async () => {
     const list = keepOccasion(), mine = el('div', { className: 'row' }), ready = el('div', { className: 'row' });
@@ -852,17 +921,36 @@ const TABS = {
     if (C.fxGuest) parts.push(row('Per tema', el('div', { className: 'row' }, ...Object.entries(TOPICS).map(([t, n]) => { const l = byTopic(t), on = l.every((k) => now().includes(k)); return btn(n, () => set(key, on ? now().filter((k) => !l.includes(k)) : [...new Set([...now(), ...l])], { redraw: true }), 'btn topic' + (on ? ' on' : '')); }),
       btn('Tutti', () => set(key, Object.keys(EFFECTS), { redraw: true }), 'btn'), btn('Nessuno', () => set(key, [], { redraw: true }), 'btn')), 'Un tocco aggiunge o toglie tutti gli effetti di quel tema. La scelta vale per l\'occasione attiva.'));
     else fxNow = [...C.fxFixed];
-    for (const [s, n] of Object.entries(SLOTS)) {
+    const count = (p) => now().filter((k) => EFFECTS[k]?.s === p).length, names = () => Object.entries(SLOTS).map(([p, n]) => [p, `${n} (${count(p)})`]);
+    const menu = el('select', { className: 'fxsel', onchange: (e) => { fxPart = e.target.value; openTab(tab); } }, ...names().map(([v, t]) => el('option', { value: v, textContent: t }))); menu.value = fxPart;
+    parts.push(row('Parte del viso', menu, 'Tra parentesi quanti effetti hai scelto per quella parte.'));
+    for (const [s, n] of Object.entries(SLOTS).filter(([p]) => p === fxPart)) {
       const box = el('div', { className: 'row fxgrid' });
       for (const [k, e] of Object.entries(EFFECTS)) if (e.s === s) {
         const b = el('button', { className: 'pick' + (now().includes(k) ? ' on' : ''), onclick: () => {
           if (C.fxGuest) { const on = !now().includes(k); set(key, on ? [...now(), k] : now().filter((x) => x !== k)); fxNow = on ? fxToggle(fxNow.filter((x) => x !== k), k) : fxNow.filter((x) => x !== k); } else { set(key, fxToggle(now(), k)); fxNow = [...C.fxFixed]; }
           for (const x of box.childNodes) x.classList.toggle('on', now().includes(x.dataset.k));
+          names().forEach(([, t], i) => { menu.options[i].textContent = t; });
         } }, effectIcon(k), e.n); b.dataset.k = k; box.append(b);
       }
       parts.push(row(n, box));
     }
     return parts;
+  }],
+  attesa: ['Attesa', async () => {
+    const hear = btn('Ascolta', () => { if (backOn()) { backStop(300); hear.textContent = 'Ascolta'; } else if (!C.sounds) toast('I suoni sono spenti nella scheda Suoni'); else if (!backUrl(C)) toast(C.bgMusic === 'mie' ? 'Prima aggiungi le tue musiche' : 'Nessuna musica scelta'); else { backStart(C); hear.textContent = 'Ferma'; } }, 'btn');
+    const pick = select('bgMusic', Object.entries(BACK), () => { const on = backOn(); backStop(200); if (on) backStart(C); openTab(tab); });
+    return [...head('Attesa', 'Quando nessuno tocca lo schermo, scorrono le foto della serata e parte la musica. Un tocco riporta alla schermata iniziale.'),
+      row('Attivo', tick2('attract')),
+      row('Parte dopo', num('attractAfter', 10, 900), 'Secondi senza tocchi sulla schermata iniziale.'),
+      row('Mostra le foto della serata', tick2('attractPhotos'), 'Senza spunta si vedono solo titolo e decorazioni. Una foto messa nel cestino non compare più.'),
+      row('Ogni foto resta', num('attractSecs', 3, 30), 'In secondi.'),
+      row('Invito', text('attractText')),
+      row('Musica di sottofondo', el('div', { className: 'row' }, pick, hear), 'Parte da sola con lo schermo d\'attesa e si abbassa fino a fermarsi appena qualcuno tocca. Vale per l\'occasione attiva.'),
+      row('Volume della musica', el('input', { type: 'range', min: 5, max: 100, value: C.bgVol, oninput: (e) => set('bgVol', +e.target.value), onchange: () => { if (backOn()) { backStop(150); backStart(C); } } })),
+      row('Le mie musiche', el('div', {}, ...C.bgOwn.map((n) => el('div', { className: 'row song' }, el('span', { textContent: n }), btn('Togli', () => set('bgOwn', C.bgOwn.filter((x) => x !== n), { redraw: true }), 'btn'))),
+        btn('Aggiungi MP3', async () => { const l = await api.pickAudio(); if (!l.length) return; set('bgOwn', [...new Set([...C.bgOwn, ...l])]); set('bgMusic', 'mie', { redraw: true }); }, 'btn')), 'Vanno in ordine sparso, una dopo l\'altra. Per usarle in pubblico controlla i diritti dei brani.'),
+      row('Provalo', btn('Mostra lo schermo d\'attesa', async () => { commit(); await enter(); if (inGuest) attract(); }, 'btn'))];
   }],
   suoni: ['Suoni', async () => {
     const wins = italians(), own = C.cheeseText !== '*' && !PHRASES.includes(C.cheeseText);
@@ -906,10 +994,10 @@ const TABS = {
     row('QR attivo', tick2('shareOn')), row('Indirizzo del PC', select('shareIp', [['', 'Automatico'], ...I.addresses.map((a) => [a.address, `${a.address} (${a.name})`])]), I.addresses.length ? '' : 'Il PC non è collegato a nessuna rete.'),
     row('Porta', num('sharePort', 1024, 65535)), row('Nome Wi-Fi', text('wifiName'), 'Se lo scrivi, compare un secondo QR che collega il telefono alla rete.'), row('Password Wi-Fi', text('wifiPass', { type: 'password' })),
     el('p', { className: 'lead', textContent: 'Se Windows chiede il permesso di rete per NookBooth, consenti le reti private e anche quelle pubbliche se il Wi-Fi dell\'evento è impostato così.' })]],
-  scatti: ['Scatti', async () => {
+  scatti: ['Scatti e riepilogo', async () => {
     const list = await api.sessions(); I = await api.info();
-    return [...head('Scatti', `${list.length} scatti e ${I.prints} stampe in questo evento.`), el('div', { className: 'row', style: 'margin-bottom:20px' }, btn('Apri la cartella', () => api.openFolder(), 'btn')),
-      el('div', { className: 'shots' }, ...list.slice(0, 200).map((s) => el('figure', {}, el('button', { className: 'open', ariaLabel: 'Apri', onclick: () => viewShot(list, list.indexOf(s)) }, mediaEl(s.files[0])), el('figcaption', {}, MODES[s.type] + ' ' + new Date(s.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }), btn('Cestina', async () => { await api.deleteSession(s.id); openTab('scatti'); })))))];
+    return [...head('Scatti', `Tutto quello che è successo in "${C.eventName}".`), el('div', { className: 'row', style: 'margin-bottom:20px' }, btn('Apri la cartella', () => api.openFolder(), 'btn')), ...recap(list),
+      el('div', { className: 'shots' }, ...list.slice(0, 200).map((s) => el('figure', {}, el('button', { className: 'open', ariaLabel: 'Apri', onclick: () => viewShot(list, list.indexOf(s)) }, mediaEl(s.files[0])), el('figcaption', {}, NAMES[s.type] + ' ' + new Date(s.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }), btn('Cestina', async () => { await api.deleteSession(s.id); openTab('scatti'); })))))];
   }],
 };
 // Editor dei modelli: riquadri da trascinare sopra l'anteprima vera, in pixel di stampa
@@ -1159,10 +1247,11 @@ async function openTab(t) {
   const same = t === tab, top = $('#panel').scrollTop, n = ++tabRun; tab = t;
   $('#tabs').replaceChildren(...Object.entries(TABS).map(([k, [l]]) => btn(l, () => openTab(k), k === t ? 'on' : '')));
   await flush();
-  if (!same || t !== 'effetti') fxNow = [];
+  if (!same) fxNow = [];
   const kids = await TABS[t][1]();
   if (n !== tabRun) return;
   if (t !== 'effetti') fxNow = [];
+  if (t !== 'attesa' && !inGuest) backStop();
   peekStop();
   $('#panel').replaceChildren(...kids); $('#panel').scrollTop = same ? top : 0; oskMode();
   const box = $('#peek'); if (box) peekStart(box);

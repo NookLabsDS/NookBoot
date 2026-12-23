@@ -76,3 +76,19 @@ export function say(c, text) {
   speechSynthesis.speak(u);
   return true;
 }
+
+// ---------- sottofondo dello schermo d'attesa ----------
+export const BACK = { carillon: 'Carillon di Natale', pianoforte: 'Natale al pianoforte', salotto: 'Jazz da salotto', romantica: 'Romantica', festa: 'Allegra', brivido: 'Brivido', mie: 'Le mie musiche', '': 'Nessuna' };
+export const ownUrl = (n) => 'booth://asset/Musica/' + encodeURIComponent(n);
+export const backUrl = (c) => (c.bgMusic === 'mie' ? (c.bgOwn[0] ? ownUrl(c.bgOwn[0]) : '') : BACK[c.bgMusic] && c.bgMusic ? `suoni/fondo-${c.bgMusic}.mp3` : '');
+let under = null;
+const glide = (a, to, ms, then) => { clearInterval(a.gl); const from = a.volume, t0 = performance.now(); a.gl = setInterval(() => { const t = Math.min(1, (performance.now() - t0) / ms); a.volume = from + (to - from) * t; if (t === 1) { clearInterval(a.gl); then?.(); } }, 40); };
+export function backStart(c) {
+  if (under || !c.sounds || !backUrl(c)) return;
+  const own = c.bgMusic === 'mie' ? [...c.bgOwn].sort(() => Math.random() - 0.5) : null, a = under = new Audio(); let i = 0, misses = 0;
+  const go = () => { a.src = own ? ownUrl(own[i++ % own.length]) : backUrl(c); a.play().then(() => { misses = 0; }).catch(() => {}); };
+  a.onended = go; a.onerror = () => { if (under === a && own && ++misses < own.length) go(); }; // un brano illeggibile si salta
+  a.volume = 0; go(); glide(a, Math.min(1, ((c.volume ?? 80) / 100) * (c.bgVol / 100) * 1.25), 2000);
+}
+export function backStop(ms = 700) { const a = under; if (!a) return; under = null; a.onended = a.onerror = null; glide(a, 0, ms, () => { a.pause(); a.removeAttribute('src'); }); }
+export const backOn = () => !!under;

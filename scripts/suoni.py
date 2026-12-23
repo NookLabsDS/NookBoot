@@ -71,3 +71,71 @@ render('musica-nozze',116,[(0,19,64,[(t,d*.96,[p,p+12],92) for t,d,p in W]),(1,S
 bs=[(i*.5,.42,p,105) for i,p in enumerate([36,48,36,48,41,53,41,53,43,55,43,55,36,48,36,48])]
 render('musica-festa',128,[(0,33,60,bs),(1,61,70,[(t+.5,.25,q,100) for t,q in [(0,[60,64,67]),(1,[60,64,67]),(2,[60,65,69]),(3,[60,65,69]),(4,[59,62,67]),(5,[59,62,67])]]+[(6,.3,[60,64,67],112),(6.5,.3,[62,67,71],112),(7,1.6,[64,67,72,76],122)]),(2,VIB,50,[(i*.25,.3,p,88) for i,p in enumerate([76,79,84,79,76,79,84,88,77,81,84,81,77,81,84,89,79,83,86,83,79,83,86,91])]),(9,0,64,[(i,.1,36,118) for i in range(8)]+[(i+1,.1,38,100) for i in range(0,8,2)]+[(i+1,.1,39,100) for i in range(0,8,2)]+[(i*.5+.25,.1,42,70) for i in range(14)]+[(7,2,49,112)])],tail=1.6,fade=1.0)
 render('musica-brivido',84,[(0,19,64,[(0,.16,[69,81],110),(.16,.16,[67,79],110),(.32,1.5,[69,81],118),(2,.18,[67,79],110),(2.18,.18,[65,77],110),(2.36,.18,[64,76],110),(2.54,.18,[62,74],110),(2.72,.3,[61,73],110),(3.1,1.4,[62,74],118),(4.6,2.4,[38,50,56,59,62,65,68],105)]),(1,STR,64,[(4.6,2.4,[50,56,59,62,65],70)]),(9,0,64,[(4.6,2,49,90)])],tail=1.6,fade=1.2)
+
+# ---------- musiche di sottofondo per lo schermo d'attesa ----------
+import random
+def medley(name,bpm,tunes,lead,soft,pad=STR,sl=False,**k):
+    L=[];S=[];ST=[];B=[];P=[];SL=[];t=0
+    for mel,ch,pick,stretch in tunes:
+        a=t+pick*0;L+=[(t+x*stretch,d*stretch,p,v) for x,d,p,v in seq(mel,v=88,o=12)];S+=[(t+x*stretch,d*stretch,p,v) for x,d,p,v in seq(mel,v=52)]
+        c=t+pick*stretch
+        for r,q,l in ch:
+            ST.append((c,l*.98*stretch,[r+x for x in q],46));B.append((c,l*.9*stretch,r-24,66))
+            for i in range(int(l*2)): P.append((c+i*.5*stretch,.8*stretch,r+([0]+list(q[1:])+[12]+list(q[1:]))[i%(2*len(q))],44))
+            c+=l*stretch
+        if sl:SL+=[(t+pick*stretch+i*stretch,.2,83,34 if i%2 else 46) for i in range(int((c-t)/stretch))]
+        t=c+2*stretch
+    R=[(0,lead,60,L),(1,soft,72,S),(2,pad,64,ST),(3,BASS,60,B),(4,HARP,84,P)]
+    if sl:R.append((9,0,90,SL))
+    render(name,bpm,R,tail=1.5,fade=2.5,rev=.6,**k)
+c=72;Bb=71;d2=74;f2=77;e2=76
+silent=([(G,1.5),(A,.5),(G,1),(E,3)]*2+[(d2,2),(d2,1),(B,3),(c,2),(c,1),(G,3)]+[(A,2),(A,1),(c,1.5),(B,.5),(A,1),(G,1.5),(A,.5),(G,1),(E,3)]*2+[(d2,2),(d2,1),(f2,1.5),(d2,.5),(B,1),(c,3),(e2,3),(c,1),(G,1),(E,1),(G,1.5),(F,.5),(D,1),(C,6)],
+ [(60,M,3)]*4+[(55,d7,3)]*2+[(60,M,3)]*2+([(53,M,3)]*2+[(60,M,3)]*2)*2+[(55,d7,3)]*2+[(60,M,3)]*3+[(55,d7,3)]+[(60,M,3)]*2,0,1)
+ph=[(C,1.5),(D,.5),(E,.5),(F,.5),(G,2),(A,.5),(B,.5),(c,1),(B,1),(A,1),(G,2),(A,.5),(B,.5),(c,1),(B,1),(A,1),(G,1),(A,1),(B,1),(c,1),(G,1),(F,1),(E,2)]
+rf=[(C,1.5),(D,.5),(E,.5),(F,.5),(G,2),(c,.5),(B,.5),(A,2),(A,1),(G,3),(c,1),(B,1),(A,1),(G,1),(A,1),(B,1),(c,1),(G,1),(F,1),(E,3)]
+noc=[(60,M,3),(60,M,3),(53,M,3),(60,M,3),(53,M,3),(55,d7,3),(60,M,3),(60,M,3)]
+noel=([(E,.5),(D,.5)]+ph+[(E,.5),(D,.5)]+ph+[(E,.5),(D,.5)]+rf,noc*3,1,1)
+j1=[(E,1),(E,1),(E,2),(E,1),(E,1),(E,2),(E,1),(G,1),(C,1.5),(D,.5),(E,4),(F,1),(F,1),(F,1.5),(F,.5),(F,1),(E,1),(E,1),(E,.5),(E,.5)]
+jing=(j1+[(E,1),(D,1),(D,1),(E,1),(D,2),(G,2)]+j1+[(G,1),(G,1),(F,1),(D,1),(C,4)],([(60,M,4)]*4+[(53,M,4),(60,M,4),(62,d7,4),(55,d7,4)])+([(60,M,4)]*4+[(53,M,4),(60,M,4),(55,d7,4),(60,M,4)]),0,.62)
+medley('fondo-carillon',92,[silent,noel,jing],MBOX,CEL,sl=True)
+medley('fondo-pianoforte',84,[noel,silent],0,HORN)
+# Canone di Pachelbel, in Re
+cn=[(50,M),(57,M),(59,m),(54,m),(55,M),(50,M),(55,M),(57,M)];v1=[78,76,74,73,71,69,71,73];v2=[74,73,71,69,67,66,67,69]
+A1=[];A2=[];A3=[];A4=[]
+for r in range(5):
+    for i,(b,q) in enumerate(cn):
+        t=(r*8+i)*2;A1.append((t,2,b-12,62));A2+=[(t+k*.5,1.2,b+x,50) for k,x in enumerate([0,q[2],12,12+q[1]])];A4.append((t,1.95,[b+12+x for x in q],36+4*min(r,2)))
+        if r==1:A3.append((t,1.95,v1[i],66))
+        if r==2:A3+=[(t,1.95,v1[i],66),(t,1.95,v2[i],58)]
+        if r==3:A3+=[(t+k*.5,.5,p,70) for k,p in enumerate([v1[i],v2[i],v1[i]+(5 if i in(3,) else 3 if i%2 else 4)-(0),v1[i]])] if False else [(t,1,v1[i]+12,66),(t+1,.95,v2[i]+12,62)]
+        if r==4:A3.append((t,1.95,[v2[i],v1[i]],60))
+A2.append((80,3,[50,57,62,66,74],60));A4.append((80,3,[62,66,69],40))
+render('fondo-romantica',66,[(0,0,60,A2),(1,42,64,A1),(2,STR,64,A4),(3,40,80,A3)],tail=1.5,fade=2.5,rev=.6)
+def groove(name,bpm,prog,rep,mode):
+    q=random.Random(7);bs=[];kp=[];ld=[];dr=[];n=len(prog)
+    for r in range(rep):
+        for i,(root,ch) in enumerate(prog):
+            t=(r*n+i)*4;tones=[root+x for x in ch];nx=prog[(i+1)%n][0]
+            if mode=='salotto':
+                bs+=[(t,.95,root-24,84),(t+1,.95,root-24+ch[1],76),(t+2,.95,root-24+ch[2],80),(t+3,.95,nx-24+(1 if q.random()<.5 else -1),76)]
+                kp+=[(t+.02,1.3,tones[1:],58),(t+2.66,1,tones[1:],50)]
+                dr+=[(t+b,.1,51,56) for b in range(4)]+[(t+b+.66,.1,51,40) for b in (1,3)]+[(t+b,.1,44,50) for b in (1,3)]
+                if r%3: 
+                    x=0
+                    while x<3.4:
+                        l=q.choice([.66,1,1.34,.34]);
+                        if q.random()<.72: ld.append((t+x,l*.95,q.choice(tones[1:])+12,q.randint(54,76)))
+                        x+=l
+            if mode=='festa':
+                bs+=[(t+b*.5,.4,root-24+(12 if b%2 else 0),96) for b in range(8)];kp+=[(t+x,.35,tones[:3],74) for x in (0,.75,1.5,2.5,3.25)]
+                dr+=[(t+b,.1,36,108) for b in range(4)]+[(t+b,.1,39,88) for b in (1,3)]+[(t+b+.5,.1,46,56) for b in range(4)]+[(t+b*.25,.1,42,36) for b in range(16)]
+                if r>0: ld+=[(t+b*.5,.4,tones[[0,1,2,1,2,0,1,2][(b+i)%8]]+(12 if (b+r)%3 else 24),78) for b in range(8) if (b+i*3+r)%4!=3]
+            if mode=='brivido':
+                bs+=[(t,3.8,root-24,70)];kp+=[(t+b*.5,.6,tones[[0,1,2,1][b%4]]+12,58) for b in range(8)]
+                if r%2: ld+=[(t,1.9,tones[2]+12,60),(t+2,1,tones[1]+12,56),(t+3,.9,tones[0]+13,56)]
+    P={'salotto':[(0,4,56,kp),(1,32,64,bs),(2,11,84,ld),(9,0,64,dr)],'festa':[(0,0,56,kp),(1,38,64,bs),(2,81,80,[(a,b,c_,56) for a,b,c_,_ in ld]),(3,11,48,ld),(9,0,64,dr)],'brivido':[(0,CEL,50,kp),(1,19,64,bs),(2,40,80,ld)]}[mode]
+    render(name,bpm,P,tail=1,fade=2.5,rev=.45)
+M7,m7=(0,4,7,11),(0,3,7,10)
+groove('fondo-salotto',112,[(62,m7),(55,d7),(60,M7),(57,m7),(62,m7),(55,d7),(64,m7),(57,d7)],5,'salotto')
+groove('fondo-festa',122,[(60,M),(55,M),(57,m),(53,M)],9,'festa')
+groove('fondo-brivido',96,[(57,m),(53,M),(62,m),(56,(0,3,6))],7,'brivido')
