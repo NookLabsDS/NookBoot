@@ -1,0 +1,10 @@
+const { contextBridge, ipcRenderer } = require('electron');
+const names = ['info', 'save-cfg', 'printers', 'pick-image', 'pick-exe', 'open-folder', 'open-site', 'kiosk', 'cam-start', 'cam-stop', 'cam-capture',
+  'save-session', 'sessions', 'delete-session', 'qr', 'update-ready', 'update-check', 'update-install', 'open-release', 'print', 'print-pdf'];
+const api = {
+  onFrame: (fn) => ipcRenderer.on('frame', (e, d) => fn(d)),
+  onUpdateProgress: (fn) => ipcRenderer.on('update-progress', (e, d) => fn(d)),
+  onCamStatus: (fn) => ipcRenderer.on('cam-status', (e, d) => fn(d)),
+};
+for (const n of names) api[n.replace(/-(\w)/g, (m, c) => c.toUpperCase())] = (...a) => ipcRenderer.invoke(n, ...a);
+contextBridge.exposeInMainWorld('booth', api);

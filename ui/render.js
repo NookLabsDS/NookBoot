@@ -1,0 +1,278 @@
+// Grafica: modelli di stampa, temi, sfondi, filtri e sfondo verde.
+export const THEMES = {
+  natale: { label: 'Natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', font: 'Pacifico', decor: true },
+  inverno: { label: 'Inverno', bg: '#dfeaf1', ink: '#17364d', accent: '#3f7fa6', font: 'Playfair', decor: true },
+  notte: { label: 'Notte', bg: '#0b1730', ink: '#ffffff', accent: '#3cc199', font: 'Bricolage', decor: false },
+  chiaro: { label: 'Bianco', bg: '#ffffff', ink: '#1c1c1c', accent: '#8a8a8a', font: 'Playfair', decor: false },
+  festa: { label: 'Festa', bg: '#ffcf33', ink: '#2b1a52', accent: '#e8476a', font: 'Bricolage', decor: true },
+};
+
+const r = (x, y, w, h) => ({ x, y, w, h });
+// Misure in pixel a 300 dpi su carta 10x15 (1800x1200)
+export const LAYOUTS = {
+  strisce: { label: 'Strisce', w: 1200, h: 1800, strip: true, photos: [r(40, 40, 520, 440), r(40, 500, 520, 440), r(40, 960, 520, 440)], text: r(40, 1420, 520, 340) },
+  singola: { label: 'Foto singola', w: 1800, h: 1200, photos: [r(180, 40, 1440, 960)], text: r(60, 1010, 1680, 170) },
+  griglia: { label: 'Quattro foto', w: 1800, h: 1200, photos: [r(185, 40, 705, 470), r(910, 40, 705, 470), r(185, 530, 705, 470), r(910, 530, 705, 470)], text: r(50, 1010, 1700, 170) },
+  collage: { label: 'Una grande, due piccole', w: 1800, h: 1200, photos: [r(50, 50, 1130, 850), r(1200, 50, 550, 415), r(1200, 485, 550, 415)], text: r(50, 920, 1700, 240) },
+  verticale: { label: 'Verticale', w: 1200, h: 1800, photos: [r(60, 60, 1080, 1360)], text: r(60, 1440, 1080, 310) },
+  piena: { label: 'A tutta pagina', w: 1800, h: 1200, photos: [r(0, 0, 1800, 1200)], text: r(80, 960, 1640, 200), over: true },
+};
+
+export const FILTERS = {
+  nessuno: { label: 'Naturale', css: 'none' },
+  bn: { label: 'Bianco e nero', css: 'grayscale(1) contrast(1.12)' },
+  seppia: { label: 'Seppia', css: 'sepia(.75) contrast(1.05)' },
+  caldo: { label: 'Caldo', css: 'sepia(.22) saturate(1.3) brightness(1.04)' },
+  vivace: { label: 'Vivace', css: 'saturate(1.55) contrast(1.06)' },
+};
+
+export const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) });
+const cache = new Map();
+export async function image(src) {
+  if (!cache.has(src)) cache.set(src, new Promise((res) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
+  return cache.get(src);
+}
+export const assetUrl = (n) => 'booth://asset/' + encodeURIComponent(n);
+
+const size = (s) => [s.videoWidth || s.naturalWidth || s.width, s.videoHeight || s.naturalHeight || s.height];
+export function cover(g, src, b) {
+  const [sw, sh] = size(src);
+  if (!sw || !sh) return;
+  const k = Math.max(b.w / sw, b.h / sh);
+  const w = b.w / k, h = b.h / k;
+  g.drawImage(src, (sw - w) / 2, (sh - h) / 2, w, h, b.x, b.y, b.w, b.h);
+}
+function contain(g, src, b) {
+  const [sw, sh] = size(src);
+  const k = Math.min(b.w / sw, b.h / sh);
+  g.drawImage(src, b.x + (b.w - sw * k) / 2, b.y + (b.h - sh * k) / 2, sw * k, sh * k);
+}
+
+function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
+
+function flakes(g, w, h, c, box) {
+  const rand = rng(77);
+  g.save();
+  g.strokeStyle = g.fillStyle = c.accent;
+  g.lineCap = 'round';
+  for (let i = 0; i < (w * h) / 11000; i++) {
+    const x = rand() * w, y = rand() * h, s = 6 + rand() * 20;
+    // niente fiocchi dietro le scritte
+    if (y > box.y - 10 && y < box.y + box.h + 10 && Math.abs(x - w / 2) < Math.min(w * 0.44, 470)) continue;
+    g.globalAlpha = 0.25 + rand() * 0.5;
+    if (c.theme === 'festa') {
+      g.save(); g.translate(x, y); g.rotate(rand() * 6); g.fillStyle = rand() > 0.5 ? c.accent : c.ink; g.fillRect(-s / 2, -s / 5, s, s / 2.5); g.restore();
+    } else if (s < 13) { g.beginPath(); g.arc(x, y, s / 3, 0, 7); g.fill(); } else {
+      g.lineWidth = s / 9;
+      for (let a = 0; a < 6; a++) {
+        g.save(); g.translate(x, y); g.rotate((a * Math.PI) / 3);
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -s); g.moveTo(-s / 4, -s * 0.8); g.lineTo(0, -s * 0.55); g.lineTo(s / 4, -s * 0.8); g.stroke(); g.restore();
+      }
+    }
+  }
+  g.restore();
+}
+
+const FAM = { Pacifico: 'Pacifico', Playfair: '"Playfair Display"', Bricolage: 'Bricolage' };
+function fit(g, text, weight, fam, max, w) {
+  let s = max;
+  do { g.font = `${weight} ${s}px ${fam}, sans-serif`; s -= 2; } while (g.measureText(text).width > w && s > 14);
+  return s + 2;
+}
+
+async function caption(g, b, c, over) {
+  const fam = FAM[c.font] || 'Bricolage';
+  const date = c.date ? new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const sub = [c.eventSub, date].filter(Boolean);
+  const logo = c.logo && (await image(assetUrl(c.logo)));
+  const tall = b.w / b.h < 2.2;
+  let box = { ...b };
+  g.save();
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = over ? '#fff' : c.ink;
+  if (over) { g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 24; }
+  if (logo) {
+    if (tall) { const h = b.h * 0.4; contain(g, logo, { x: b.x, y: b.y, w: b.w, h }); box = { x: b.x, y: b.y + h, w: b.w, h: b.h - h }; } else {
+      const w = Math.min(b.w * 0.2, b.h * 1.8); contain(g, logo, { x: b.x, y: b.y + 8, w, h: b.h - 16 });
+      box = { x: b.x + w + 20, y: b.y, w: b.w - 2 * (w + 20), h: b.h };
+    }
+  }
+  const lines = tall ? sub : [sub.join('  ·  ')].filter(Boolean);
+  const cx = box.x + box.w / 2;
+  const subS = Math.min(box.h * 0.17, 46);
+  const block = lines.length * subS * 1.35;
+  const ts = fit(g, c.eventName || ' ', 700, fam, Math.min((box.h - block) * 0.66, tall ? 120 : 130), box.w);
+  const total = ts * 1.45 + block;
+  let y = box.y + (box.h - total) / 2 + ts * 0.72;
+  g.fillText(c.eventName, cx, y);
+  y += ts * 0.73 + subS * 0.66;
+  if (!over) g.fillStyle = c.theme === 'natale' ? c.accent : c.ink;
+  for (const l of lines) { fit(g, l, 600, 'Bricolage', subS, box.w); g.fillText(l, cx, y); y += subS * 1.35; }
+  g.restore();
+}
+
+const fonts = () => Promise.all(['700 40px Pacifico', '700 40px "Playfair Display"', '700 40px Bricolage', '600 40px Bricolage'].map((f) => document.fonts.load(f)));
+
+// Compone il foglio da stampare. shots: canvas o bitmap già pronti.
+export async function compose(layoutId, shots, c, filter = 'nessuno') {
+  await fonts();
+  const L = LAYOUTS[layoutId];
+  const W = L.strip ? L.w / 2 : L.w;
+  const one = canvas(W, L.h);
+  const g = one.getContext('2d');
+  g.fillStyle = c.bg;
+  g.fillRect(0, 0, W, L.h);
+  const bg = c.background && (await image(assetUrl(c.background)));
+  if (bg) cover(g, bg, { x: 0, y: 0, w: W, h: L.h });
+  else if (c.decor) flakes(g, W, L.h, c, L.text);
+  L.photos.forEach((b, i) => {
+    const s = shots[i % Math.max(1, shots.length)];
+    g.save();
+    if (s) { g.filter = FILTERS[filter].css; cover(g, s, b); } else { g.fillStyle = '#8c8c8c'; g.fillRect(b.x, b.y, b.w, b.h); }
+    g.restore();
+  });
+  if (L.over) {
+    const gr = g.createLinearGradient(0, 850, 0, 1200);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.55)');
+    g.fillStyle = gr; g.fillRect(0, 850, W, 350);
+  }
+  await caption(g, L.text, c, L.over);
+  let out = one;
+  if (L.strip) {
+    out = canvas(L.w, L.h);
+    const o = out.getContext('2d');
+    o.drawImage(one, 0, 0); o.drawImage(one, W, 0);
+  }
+  const ov = L.w > L.h ? c.overlayL : c.overlayP;
+  const ovi = ov && (await image(assetUrl(ov)));
+  if (ovi) out.getContext('2d').drawImage(ovi, 0, 0, L.w, L.h);
+  if (!L.strip) return { print: out, share: out };
+  const sh = canvas(W, L.h);
+  sh.getContext('2d').drawImage(out, 0, 0);
+  return { print: out, share: sh };
+}
+
+// La stampante riceve sempre il foglio in verticale
+export function toPortrait(c) {
+  if (c.height >= c.width) return c;
+  const o = canvas(c.height, c.width);
+  const g = o.getContext('2d');
+  g.translate(o.width, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0);
+  return o;
+}
+
+export const jpg = (c, q = 0.94) => new Promise((res) => c.toBlob((b) => b.arrayBuffer().then(res), 'image/jpeg', q));
+
+// Fascetta con il nome evento per GIF e video
+export function stamp(g, w, h, c) {
+  const bh = h * 0.13;
+  const gr = g.createLinearGradient(0, h - bh * 1.8, 0, h);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.6)');
+  g.save();
+  g.fillStyle = gr; g.fillRect(0, h - bh * 1.8, w, bh * 1.8);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  fit(g, c.eventName || ' ', 700, FAM[c.font] || 'Bricolage', bh * 0.55, w * 0.9);
+  g.fillText(c.eventName, w / 2, h - bh * 0.6);
+  g.restore();
+}
+
+// ---------- sfondi per il green screen ----------
+const vgrad = (g, w, h, stops) => { const x = g.createLinearGradient(0, 0, 0, h); stops.forEach(([p, c]) => x.addColorStop(p, c)); g.fillStyle = x; g.fillRect(0, 0, w, h); };
+function hill(g, w, h, y, amp, col, seed) {
+  const rand = rng(seed), a = rand() * 6, b = rand() * 6;
+  g.fillStyle = col; g.beginPath(); g.moveTo(0, h);
+  for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x / (w / 5) + a) * amp + Math.sin(x / (w / 13) + b) * amp * 0.35);
+  g.lineTo(w, h); g.fill();
+}
+function tree(g, x, y, s, col, snow) {
+  for (let i = 0; i < 4; i++) {
+    const ty = y - s + i * s * 0.21, hw = s * (0.13 + i * 0.065), th = s * 0.36;
+    g.fillStyle = col; g.beginPath(); g.moveTo(x, ty); g.lineTo(x - hw, ty + th); g.lineTo(x + hw, ty + th); g.fill();
+    g.fillStyle = snow; g.beginPath(); g.moveTo(x, ty); g.lineTo(x - hw * 0.55, ty + th * 0.55); g.lineTo(x - hw * 0.1, ty + th * 0.42); g.lineTo(x + hw * 0.4, ty + th * 0.5); g.fill();
+  }
+}
+const SCENES = {
+  bosco: ['Bosco innevato', (g, w, h) => {
+    vgrad(g, w, h, [[0, '#7fa9c9'], [0.55, '#e4d9d6'], [1, '#fff']]);
+    hill(g, w, h, h * 0.5, 50, '#b9cedd', 5); const q = rng(9);
+    for (let i = 0; i < 26; i++) tree(g, q() * w, h * 0.66 + q() * 40, 170 + q() * 130, '#5f8794', '#dbe8ee');
+    hill(g, w, h, h * 0.66, 26, '#eaf2f6', 8);
+    for (let i = 0; i < 11; i++) tree(g, (i < 6 ? q() * 0.3 : 0.7 + q() * 0.3) * w, h * 0.9 + q() * 60, 420 + q() * 260, '#23505a', '#f3f8fa');
+    hill(g, w, h, h * 0.88, 20, '#fff', 13); g.fillStyle = '#fff';
+    for (let i = 0; i < 260; i++) { g.globalAlpha = 0.4 + q() * 0.6; g.beginPath(); g.arc(q() * w, q() * h, 2 + q() * 6, 0, 7); g.fill(); }
+  }],
+  stelle: ['Notte stellata', (g, w, h) => {
+    vgrad(g, w, h, [[0, '#050b20'], [0.6, '#1b2f63'], [1, '#54598c']]); const q = rng(21); g.fillStyle = '#fff';
+    for (let i = 0; i < 520; i++) { g.globalAlpha = 0.3 + q() * 0.7; g.beginPath(); g.arc(q() * w, q() * h * 0.8, 0.8 + q() * 2.8, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.fillStyle = '#fdf3d0'; g.beginPath(); g.arc(w * 0.84, h * 0.2, 74, 0, 7); g.fill();
+    hill(g, w, h, h * 0.8, 60, '#0e1838', 3); hill(g, w, h, h * 0.9, 30, '#070d22', 6);
+  }],
+  luci: ['Luci di festa', (g, w, h) => {
+    vgrad(g, w, h, [[0, '#2a0c14'], [1, '#5d1a20']]); const q = rng(31); const cols = ['#ffd27a', '#ff9d5c', '#ffe9b8', '#e2574c'];
+    g.globalCompositeOperation = 'screen';
+    for (let i = 0; i < 90; i++) { const x = q() * w, y = q() * h, s = 24 + q() * 90; g.globalAlpha = 0.12 + q() * 0.4; g.fillStyle = cols[(q() * 4) | 0]; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); }
+  }],
+  mare: ['Tramonto sul mare', (g, w, h) => {
+    vgrad(g, w, h, [[0, '#3d3a78'], [0.35, '#e0705f'], [0.6, '#ffc873'], [0.61, '#d9785f'], [1, '#28325f']]);
+    g.fillStyle = '#fff1c4'; g.beginPath(); g.arc(w / 2, h * 0.6, 120, Math.PI, 0); g.fill(); const q = rng(41);
+    for (let i = 0; i < 130; i++) { const y = h * (0.62 + q() * 0.36), s = (y / h - 0.58) * 420; g.globalAlpha = 0.25 + q() * 0.4; g.fillRect(w / 2 + (q() - 0.5) * s * 3, y, 30 + q() * s, 4); }
+  }],
+};
+const drawn = new Map();
+export function backdrops(c) {
+  return [...Object.entries(SCENES).map(([id, [label]]) => ({ id, label })), ...c.backdrops.map((f, i) => ({ id: 'f:' + f, label: 'Sfondo ' + (i + 1) }))];
+}
+export async function backdrop(id) {
+  if (!id) return null;
+  if (id.startsWith('f:')) return image(assetUrl(id.slice(2)));
+  if (!drawn.has(id)) { const c = canvas(1800, 1200); SCENES[id][1](c.getContext('2d'), 1800, 1200); drawn.set(id, c); }
+  return drawn.get(id);
+}
+
+// ---------- sfondo verde (WebGL) ----------
+const VS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
+const FS = `precision mediump float;varying vec2 v;uniform sampler2D t;uniform vec3 k;uniform float a,b;
+vec2 cc(vec3 c){return vec2(-.169*c.r-.331*c.g+.5*c.b,.5*c.r-.419*c.g-.081*c.b);}
+void main(){vec3 c=texture2D(t,v).rgb;vec2 kc=cc(k);float d=distance(cc(c),kc);
+float m=smoothstep(a,a+b,d);
+vec2 n=normalize(kc);float s=max(0.,dot(cc(c),n)-length(kc)*.18);
+if(k.g>k.b){float l=max(c.r,c.b);c.g=mix(c.g,min(c.g,l),step(.0001,s));}else{float l=max(c.r,c.g);c.b=mix(c.b,min(c.b,l),step(.0001,s));}
+gl_FragColor=vec4(c*m,m);}`;
+export class Chroma {
+  constructor() {
+    this.c = canvas(16, 16);
+    const g = (this.g = this.c.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true }));
+    if (!g) return;
+    const p = g.createProgram();
+    for (const [t, s] of [[g.VERTEX_SHADER, VS], [g.FRAGMENT_SHADER, FS]]) {
+      const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o);
+      if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(o));
+      g.attachShader(p, o);
+    }
+    g.linkProgram(p); g.useProgram(p);
+    g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+    g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW);
+    g.enableVertexAttribArray(0); g.bindAttribLocation(p, 0, 'p');
+    g.vertexAttribPointer(g.getAttribLocation(p, 'p'), 2, g.FLOAT, false, 0, 0);
+    g.bindTexture(g.TEXTURE_2D, g.createTexture());
+    for (const [k, x] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, k, x);
+    this.u = (n) => g.getUniformLocation(p, n);
+  }
+
+  key(src, c) {
+    const g = this.g;
+    if (!g) return src;
+    const [w, h] = size(src);
+    if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; }
+    g.viewport(0, 0, w, h);
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, src);
+    const n = parseInt(c.keyColor.slice(1), 16);
+    g.uniform3f(this.u('k'), (n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+    g.uniform1f(this.u('a'), c.keyTol / 200);
+    g.uniform1f(this.u('b'), Math.max(0.005, c.keySoft / 200));
+    g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
+    g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    return this.c;
+  }
+}

@@ -1,0 +1,27 @@
+# Quando cambia la versione in package.json, crea la release con l'aggiornamento.
+name: Pubblica
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "nuova=no" >> "$GITHUB_OUTPUT"; else echo "nuova=si" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.v.outputs.nuova == 'si'
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.v.outputs.nuova == 'si'
+        run: |
+          npm ci
+          bash scripts/pack.sh win32 dist
+          gh release create "v${{ steps.v.outputs.v }}" dist/app.asar dist/update.json dist/NookBooth-Windows.zip --target "$GITHUB_SHA" --title "NookBooth ${{ steps.v.outputs.v }}" --generate-notes

@@ -1,0 +1,37 @@
+NOOKBOOTH - PHOTOBOOTH PER WINDOWS
+
+AVVIO
+1. Estrai tutto lo zip in una cartella (non aprire il programma da dentro lo zip).
+2. Apri NookBooth.exe. Il programma non ha una firma digitale: se compare l'avviso blu di Windows,
+   scegli "Ulteriori informazioni" e poi "Esegui comunque".
+3. Se Windows chiede il permesso di rete, consentilo: serve per i QR.
+Parte in modalità prova, con immagini finte: puoi provarlo subito senza macchina.
+
+CANON
+1. Installa digiCamControl (gratuito) da https://digicamcontrol.com/download e chiudi EOS Utility.
+2. In digiCamControl: File > Settings > Webserver, attiva il server web e le azioni dal server web
+   (porta 5513). Chiudilo e riaprilo.
+3. Sulla macchina: ghiera su M, qualità JPG, spegnimento automatico disattivato.
+   Metti a fuoco una volta, poi sposta l'obiettivo su MF.
+4. In NookBooth, scheda Fotocamera: scegli "Reflex Canon o Nikon via USB" e premi "Scatta una prova".
+
+STAMPANTE
+Scheda Stampa: scegli la stampante e fai "Stampa una pagina di prova".
+La stampa senza bordi si attiva nel driver della stampante.
+
+QR
+Telefono e PC devono essere sulla stessa rete Wi-Fi. Internet non serve.
+
+DURANTE L'EVENTO
+"Avvia evento" va a tutto schermo. Per uscire: tocca "Esci" in alto a sinistra, oppure premi Esc.
+PIN iniziale: 1234 (si cambia nella scheda Evento).
+Barra spaziatrice, Invio o un telecomando per presentazioni avviano la prima modalità.
+
+AGGIORNAMENTI
+Il programma controlla da solo se esce una versione nuova: compare il tasto giallo "Aggiorna".
+Puoi anche premere "Cerca aggiornamenti". Impostazioni e scatti restano.
+
+DOVE SONO I FILE
+Documenti\NookBooth\Eventi\<nome evento>
+
+NookLabs

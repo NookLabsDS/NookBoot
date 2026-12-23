@@ -1,0 +1,25 @@
+{
+  "name": "nookbooth",
+  "productName": "NookBooth",
+  "version": "1.1.0",
+  "description": "Photobooth per Windows con Canon, stampa, GIF, video, sfondo verde e QR",
+  "author": "NookLabs",
+  "main": "main.js",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "pack": "bash scripts/pack.sh"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource/pacifico": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "electron": "^45.8.2",
+    "gifenc": "^1.0.3"
+  }
+}

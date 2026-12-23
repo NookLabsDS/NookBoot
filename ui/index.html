@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' booth:; img-src 'self' booth: data: blob:; media-src 'self' booth: blob: mediastream:; style-src 'self' 'unsafe-inline'">
+<title>NookBooth</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="operator">
+  <nav>
+    <div class="brand">Nook<b>Booth</b></div>
+    <div id="tabs"></div>
+    <button id="start" class="go">Avvia evento</button>
+    <small id="exitHint"></small>
+    <button id="update" type="button"></button>
+    <small id="ver"></small>
+  </nav>
+  <main id="panel"></main>
+  <aside>
+    <h3>Anteprima dal vivo</h3>
+    <div class="mini"><canvas id="miniLive"></canvas></div>
+    <p id="camStatus" class="status"></p>
+    <h3>Foglio di stampa</h3>
+    <div id="sheet"></div>
+  </aside>
+</div>
+<div id="guest" hidden>
+  <canvas id="stage"></canvas>
+  <div id="shade"></div>
+  <div id="screen"></div>
+  <div id="count" hidden></div>
+  <div id="flash"></div>
+  <div id="corner"></div>
+  <button id="exit" type="button">Esci</button>
+</div>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+const {_electron}=require('playwright');const fs=require('fs'),http=require('http'),path=require('path'),crypto=require('crypto');const {execSync}=require('child_process');
+const T=process.env.T,U=T+'/ud',D=T+'/d6';fs.rmSync(U,{recursive:true,force:true});fs.rmSync(D,{recursive:true,force:true});
+let man=null,asar=null;const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+const srv=http.createServer((q,r)=>{if(q.url.endsWith('update.json')&&man)return r.end(JSON.stringify(man));if(q.url.endsWith('.asar')&&asar){r.setHeader('content-length',asar.length);return r.end(asar)}r.statusCode=404;r.end()}).listen(5999);
+const env={...process.env,NOOKBOOTH_DIR:D,NOOKBOOTH_TEST:'1',NOOKBOOTH_USERDATA:U,NOOKBOOTH_UPDATE_URL:'http://127.0.0.1:5999'};
+const exe=T+'/u/build/NookBooth-linux-x64/NookBooth';const kill=()=>{try{execSync(`pkill -f "u/build/NookBooth-linux" ; sleep 1`)}catch{}};
+const open=async()=>{const app=await _electron.launch({executablePath:exe,args:['--no-sandbox'],env});const w=await app.firstWindow();w.on('pageerror',e=>console.log('ERR',e.message));await w.waitForSelector('#camStatus.ok');await w.waitForTimeout(700);return{app,w,v:await w.textContent('#ver'),b:await w.textContent('#update')}};
+const st=()=>fs.existsSync(U+'/aggiornamenti/stato.json')?fs.readFileSync(U+'/aggiornamenti/stato.json','utf8'):'-';
+(async()=>{let o=await open();console.log('1 senza release:',o.v,'|',o.b);await o.w.click('#update');await o.w.waitForTimeout(500);console.log('  ',await o.w.textContent('#toast'));
+ const good=fs.readFileSync(T+'/u2/app.asar');man={version:'1.1.1',sha256:'0'.repeat(64),electron:'45'};asar=good;
+ await o.w.click('#update');await o.w.waitForSelector('#update.new');console.log('2 file alterato:',await o.w.textContent('#update'));await o.w.click('#update');await o.w.waitForTimeout(1200);console.log('  ',await o.w.textContent('#toast'),st());
+ man.sha256=sha(good);await o.w.click('#update');await o.w.waitForTimeout(400);if(await o.w.locator('#update.new').count())await o.w.click('#update').catch(()=>{});await new Promise(r=>setTimeout(r,7000));console.log('3 installato:',st(),'riavviata da sola:',execSync('pgrep -fc "u/build/NookBooth-linux" || true').toString().trim());kill();
+ o=await open();console.log('4 dopo riavvio:',o.v,'|',o.b,st());await o.w.screenshot({path:T+'/shots/u1.png'});
+ await o.w.click('#start');await o.w.click('#screen button:text-is("GIF")');await o.w.waitForSelector('.review',{timeout:40000});console.log('  GIF ok dalla versione aggiornata');
+ await o.w.keyboard.press('Escape');await o.w.keyboard.type('1234');await o.w.waitForSelector('#operator:not([hidden])');
+ // aggiornamento rotto
+ execSync(`rm -rf ${T}/bad && mkdir ${T}/bad && echo '{"version":"1.1.2"}' > ${T}/bad/package.json && echo 'throw new Error("rotto")' > ${T}/bad/core.js && npx asar pack ${T}/bad ${T}/bad.asar`);asar=fs.readFileSync(T+'/bad.asar');man={version:'1.1.2',sha256:sha(asar),electron:'45'};
+ await o.w.click('#update');await o.w.waitForSelector('#update.new');await o.w.screenshot({path:T+'/shots/u2.png'});await o.w.click('#update');await new Promise(r=>setTimeout(r,9000));console.log('5 aggiornamento rotto:',st());kill();
+ o=await open();console.log('  riparte con',o.v,'|',o.b);man={version:'1.2.0',sha256:sha(asar),electron:'46'};await o.w.click('#update');await o.w.waitForSelector('#update.new');console.log('6 motore nuovo:',await o.w.textContent('#update'));
+ await o.app.close();srv.close();process.exit(0)})().catch(e=>{console.log('FAIL',e.message);kill();process.exit(1)});

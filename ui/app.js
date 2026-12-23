@@ -1,0 +1,539 @@
+import { THEMES, LAYOUTS, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, stamp, backdrops, backdrop, Chroma } from './render.js';
+import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const api = window.booth;
+let I = await api.info();
+let C = I.cfg;
+let toastT;
+function toast(t, ms = 5000) { const x = $('#toast'); x.textContent = t; x.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => x.classList.remove('on'), ms); }
+
+// ============ sorgente immagine ============
+const live = { src: null, stamp: 0, status: { state: 'wait', text: '' } };
+const demo = canvas(1200, 800);
+function drawDemo(t, c = demo) {
+  const g = c.getContext('2d'), w = c.width, h = c.height, u = h / 800;
+  g.fillStyle = '#2fae4a'; g.fillRect(0, 0, w, h);
+  const sx = Math.sin(t / 900) * 26 * u;
+  for (const [x, col, skin, hair, k] of [[0.36, '#c0392b', '#e8b48f', '#3a241a', 0], [0.64, '#2c5f8a', '#c98e68', '#1d1512', 1]]) {
+    const cx = w * x + sx * (k ? -1 : 1), cy = h * 0.42 + Math.cos(t / 700 + k) * 9 * u;
+    g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy + 420 * u, 190 * u, 270 * u, 0, 0, 7); g.fill();
+    g.fillStyle = skin; g.fillRect(cx - 34 * u, cy + 80 * u, 68 * u, 100 * u);
+    g.fillStyle = hair; g.beginPath(); g.arc(cx, cy - 18 * u, 122 * u, 0, 7); g.fill();
+    g.fillStyle = skin; g.beginPath(); g.ellipse(cx, cy + 14 * u, 96 * u, 112 * u, 0, 0, 7); g.fill();
+    g.fillStyle = '#221a18'; for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * 36 * u, cy, 9 * u, 0, 7); g.fill(); }
+    g.strokeStyle = '#7b2d26'; g.lineWidth = 8 * u; g.beginPath(); g.arc(cx, cy + 32 * u, 40 * u, 0.25, Math.PI - 0.25); g.stroke();
+  }
+}
+let cam = null; // video della webcam
+let source = '';
+let decoding = false;
+api.onFrame(async (buf) => {
+  if (source !== 'dslr' || decoding) return;
+  decoding = true;
+  try { const b = await createImageBitmap(new Blob([buf], { type: 'image/jpeg' })); if (live.src?.close) live.src.close(); live.src = b; live.stamp++; } catch {}
+  decoding = false;
+});
+function setStatus(s) { live.status = s; const e = $('#camStatus'); e.textContent = s.text; e.className = 'status ' + s.state; }
+api.onCamStatus((s) => { if (source === 'dslr') setStatus(s); });
+
+async function openSource() {
+  if (cam) { cam.srcObject?.getTracks().forEach((t) => t.stop()); cam = null; }
+  if (source === 'dslr') await api.camStop();
+  source = C.source; live.src = null;
+  if (source === 'demo') { live.src = demo; setStatus({ state: 'ok', text: 'Modalità prova: immagini finte, nessuna macchina collegata' }); return true; }
+  if (source === 'webcam') {
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ video: { deviceId: C.webcamId ? { exact: C.webcamId } : undefined, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      const v = el('video', { muted: true, playsInline: true, srcObject: st });
+      await v.play(); cam = v; live.src = v; setStatus({ state: 'ok', text: 'Webcam collegata' }); return true;
+    } catch (e) { setStatus({ state: 'error', text: 'Webcam non disponibile: ' + e.message }); return false; }
+  }
+  setStatus({ state: 'wait', text: 'Collego la macchina…' });
+  return api.camStart();
+}
+
+const chroma = new Chroma();
+let bdId = null, bdImg = null, frozen = false;
+async function setBackdrop(id) { bdId = id; bdImg = id ? await backdrop(id) : null; }
+const dim = (s) => [s.videoWidth || s.width, s.videoHeight || s.height];
+// Applica lo sfondo a un'immagine e restituisce una tela 3:2
+function treat(src, w, target) {
+  const c = target || canvas(w, (w * 2) / 3);
+  const g = c.getContext('2d');
+  const b = { x: 0, y: 0, w: c.width, h: c.height };
+  if (C.chroma && bdImg) { cover(g, bdImg, b); cover(g, chroma.key(src, C), b); } else cover(g, src, b);
+  return c;
+}
+const stage = $('#stage'), mini = $('#miniLive');
+stage.width = 1056; stage.height = 704; mini.width = 480; mini.height = 320;
+let inGuest = false, recording = null; // in registrazione lo schermo ricopia il video già composto
+function tick(t) {
+  requestAnimationFrame(tick);
+  if (source === 'demo') drawDemo(t);
+  if (recording) { stage.getContext('2d').drawImage(recording, 0, 0); return; }
+  if (!live.src || frozen || !dim(live.src)[0]) return;
+  try { treat(live.src, 0, inGuest ? stage : mini); } catch {}
+}
+requestAnimationFrame(tick);
+
+async function takePhoto() {
+  if (source === 'demo') { const c = canvas(2400, 1600); drawDemo(performance.now(), c); return c; }
+  if (source === 'webcam') { const [w, h] = dim(cam); const c = canvas(w, h); c.getContext('2d').drawImage(cam, 0, 0); return c; }
+  const r = await api.camCapture();
+  if (r.ok) return createImageBitmap(new Blob([r.data], { type: 'image/jpeg' }), { resizeWidth: 2400, resizeQuality: 'high' });
+  // Meglio una foto a bassa risoluzione che una sessione persa
+  if (live.src) { toast('La macchina non ha scattato, uso l\'immagine dal vivo. ' + r.error, 7000); const [w, h] = dim(live.src); const c = canvas(w, h); c.getContext('2d').drawImage(live.src, 0, 0); return c; }
+  throw new Error(r.error);
+}
+
+// ============ suoni ============
+let ac;
+function beep(f, d = 0.12) {
+  if (!C.sounds) return;
+  ac ||= new AudioContext();
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.value = f; g.gain.setValueAtTime(0.18, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
+  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+}
+
+// ============ schermate ospiti ============
+const guest = $('#guest'), screen = $('#screen'), count = $('#count');
+let run = 0, idle, lastAct = 0, keyStart = null;
+const STOP = Symbol('stop');
+const check = (id) => { if (id !== run) throw STOP; };
+function show(mode, ...kids) { guest.className = mode; stage.className = (C.mirror ? 'mirror ' : '') + (mode === 'shooting' ? 'fit' : ''); screen.replaceChildren(...kids.filter(Boolean)); clearTimeout(idle); keyStart = null; }
+const backHome = (s) => { clearTimeout(idle); idle = setTimeout(home, s * 1000); };
+const btn = (text, fn, cls = '') => el('button', { textContent: text, className: cls, onclick: fn });
+const MODES = { photo: 'Foto', gif: 'GIF', boomerang: 'Boomerang', video: 'Video' };
+
+function applyTheme() {
+  const s = document.documentElement.style;
+  s.setProperty('--bg', C.bg); s.setProperty('--ink', C.ink); s.setProperty('--accent', C.accent);
+  s.setProperty('--title', { Pacifico: 'Pacifico', Playfair: '"Playfair Display"', Bricolage: 'Bricolage' }[C.font]);
+}
+
+function home() {
+  run++; frozen = false; count.hidden = true; setBackdrop(null);
+  const ms = Object.keys(MODES).filter((m) => C.modes[m]);
+  show('home', el('h1', { textContent: C.eventName }),
+    el('div', { className: 'big' }, ...ms.map((m) => btn(MODES[m], () => begin(m)))),
+    C.gallery ? btn('Guarda gli scatti della festa', gallery, 'link') : null);
+  if (ms.length) keyStart = () => begin(ms[0]);
+}
+
+async function choose(title, items, id) {
+  return new Promise((res, rej) => {
+    show('solid', el('h2', { textContent: title }),
+      el('div', { className: 'cards' + (items.length > 3 ? ' many' : '') }, ...items.map((it) => el('button', { onclick: () => res(it.id) }, it.pic, it.label))),
+      btn('Annulla', home, 'link'));
+    keyStart = () => res(items[0].id);
+    backHome(45);
+    const w = setInterval(() => { if (id !== run) { clearInterval(w); rej(STOP); } }, 200);
+  });
+}
+
+async function begin(mode) {
+  const id = ++run;
+  try {
+    let layout = C.layouts[0] || 'singola';
+    if (mode === 'photo' && C.layouts.length > 1) {
+      const items = [];
+      for (const l of C.layouts) items.push({ id: l, label: LAYOUTS[l].label, pic: thumb((await compose(l, [], C)).print, 420) });
+      check(id); layout = await choose('Scegli il formato', items, id); check(id);
+    }
+    if (C.chroma) {
+      const items = [];
+      for (const b of backdrops(C)) { const im = await backdrop(b.id); if (im) items.push({ id: b.id, label: b.label, pic: thumb(im, 420) }); }
+      check(id); await setBackdrop(await choose('Dove vuoi essere?', items, id)); check(id);
+    }
+    if (!live.src) throw new Error('La macchina fotografica non è pronta');
+    if (mode === 'photo') await photoFlow(id, layout);
+    else if (mode === 'video') await videoFlow(id);
+    else await gifFlow(id, mode);
+  } catch (e) {
+    if (e === STOP || id !== run) return;
+    console.error(e);
+    count.hidden = true; frozen = false;
+    show('solid', el('h2', { textContent: 'Lo scatto non è riuscito' }), el('p', { textContent: e.message || 'Riprova tra un momento.' }), el('div', { className: 'big' }, btn('Riprova', () => begin(mode)), btn('Torna all\'inizio', home, 'sec')));
+    backHome(30);
+  }
+}
+function thumb(src, w) { const [a, b] = [src.naturalWidth || src.width, src.naturalHeight || src.height]; const c = canvas(w, (w * b) / a); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c; }
+
+async function countdown(n, id) {
+  count.hidden = false; count.className = '';
+  for (let i = n; i > 0; i--) { count.textContent = i; beep(i === 1 ? 880 : 620); await sleep(1000); check(id); }
+  count.className = 'word'; count.textContent = 'Sorridi!';
+}
+function flash() { const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); beep(1200, 0.2); }
+
+async function photoFlow(id, layout) {
+  const n = LAYOUTS[layout].photos.length, shots = [];
+  for (let i = 0; i < n; i++) {
+    frozen = false;
+    show('shooting', el('div', { className: 'pill', textContent: n > 1 ? `Foto ${i + 1} di ${n}` : 'Guarda l\'obiettivo' }));
+    await countdown(i ? C.nextCountdown : C.countdown, id);
+    const pic = await takePhoto(); check(id);
+    flash(); count.hidden = true;
+    const c = treat(pic, 2400); pic.close?.(); shots.push(c);
+    frozen = true; // mostra per un attimo la foto appena scattata
+    stage.getContext('2d').drawImage(c, 0, 0, stage.width, stage.height);
+    await sleep(1300); check(id);
+  }
+  frozen = false;
+  show('solid', el('h2', { textContent: 'Preparo la tua foto…' }));
+  await review(id, { mode: 'photo', layout, shots, filter: 'nessuno' });
+}
+
+const GW = 600, GH = 400;
+function snap() { const c = treat(live.src, GW); stamp(c.getContext('2d'), GW, GH, C); return c.getContext('2d').getImageData(0, 0, GW, GH).data; }
+async function encodeGif(frames, delay, bounce) {
+  const gif = GIFEncoder();
+  const enc = [];
+  for (const f of frames) { const palette = quantize(f, 256); enc.push({ palette, index: applyPalette(f, palette) }); await sleep(0); }
+  const seq = bounce ? [...enc, ...enc.slice(1, -1).reverse()] : enc;
+  for (const e of seq) gif.writeFrame(e.index, GW, GH, { palette: e.palette, delay });
+  gif.finish();
+  return gif.bytes();
+}
+async function gifFlow(id, mode) {
+  const frames = [];
+  if (mode === 'gif') {
+    for (let i = 0; i < 4; i++) {
+      show('shooting', el('div', { className: 'pill', textContent: `Cambia posa: ${i + 1} di 4` }));
+      await countdown(i ? 2 : C.countdown, id);
+      frames.push(snap()); flash(); count.hidden = true; await sleep(350); check(id);
+    }
+  } else {
+    show('shooting', el('div', { className: 'pill', textContent: 'Preparati a muoverti!' }));
+    await countdown(C.countdown, id);
+    count.textContent = 'Muoviti!'; beep(1200, 0.2);
+    show('shooting', el('div', { className: 'pill rec', textContent: 'Boomerang' }));
+    for (let i = 0; i < 20; i++) { const t = performance.now(); frames.push(snap()); if (i === 6) count.hidden = true; await sleep(Math.max(0, 90 - (performance.now() - t))); check(id); }
+  }
+  show('solid', el('h2', { textContent: 'Preparo la tua GIF…' }));
+  await sleep(60);
+  const data = await encodeGif(frames, mode === 'gif' ? 450 : 70, mode === 'boomerang');
+  check(id);
+  await review(id, { mode, ext: 'gif', data });
+}
+
+async function videoFlow(id) {
+  const w = 1056, h = 704, c = canvas(w, h), g = c.getContext('2d');
+  let mic = null;
+  try { mic = await navigator.mediaDevices.getUserMedia({ audio: C.micId ? { deviceId: { exact: C.micId } } : true }); } catch { toast('Nessun microfono: il video sarà senza audio'); }
+  const stream = c.captureStream(25);
+  try {
+    show('shooting', el('div', { className: 'pill', textContent: `Video di ${C.videoSeconds} secondi` }));
+    await countdown(C.countdown, id);
+    count.textContent = 'Azione!';
+    const type = ['video/mp4;codecs=avc1.4D401F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,opus', 'video/mp4', 'video/webm;codecs=vp8,opus'].find((t) => MediaRecorder.isTypeSupported(t));
+    const draw = () => { treat(live.src, 0, c); stamp(g, w, h, C); };
+    draw();
+    recording = c;
+    const timer = setInterval(() => { try { draw(); } catch {} }, 40);
+    let blob;
+    try {
+      mic?.getAudioTracks().forEach((t) => stream.addTrack(t));
+      const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6 });
+      const parts = [];
+      rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
+      const end = new Promise((res, rej) => { rec.onstop = res; rec.onerror = (e) => rej(e.error || new Error('Registrazione non riuscita')); });
+      rec.start();
+      const pill = el('div', { className: 'pill rec' });
+      show('shooting', pill);
+      for (let s = C.videoSeconds; s > 0; s--) { pill.textContent = `${s} s`; if (s === C.videoSeconds - 1) count.hidden = true; await Promise.race([sleep(1000), end]); check(id); }
+      rec.stop(); await end;
+      blob = new Blob(parts, { type });
+    } finally { clearInterval(timer); recording = null; }
+    if (blob.size < 1000) throw new Error('Il video è vuoto');
+    show('solid', el('h2', { textContent: 'Preparo il tuo video…' }));
+    const data = await blob.arrayBuffer(); check(id);
+    await review(id, { mode: 'video', ext: type.includes('mp4') ? 'mp4' : 'webm', data });
+  } finally { stream.getTracks().forEach((t) => t.stop()); mic?.getTracks().forEach((t) => t.stop()); }
+}
+
+async function review(id, r) {
+  let saved = null, sheet = null, queue = Promise.resolve();
+  const out = el('div', { className: 'out' }), qrs = el('div', { className: 'qrs' });
+  const build = async () => {
+    let files;
+    if (r.mode === 'photo') {
+      sheet = await compose(r.layout, r.shots, C, r.filter);
+      out.replaceChildren(sheet.share);
+      files = [{ ext: 'jpg', data: await jpg(sheet.share) }];
+      if (r.shots.length > 1) for (const s of r.shots) { const c = canvas(1800, 1200), g = c.getContext('2d'); g.filter = FILTERS[r.filter].css; g.drawImage(s, 0, 0, 1800, 1200); files.push({ ext: 'jpg', data: await jpg(c, 0.9) }); }
+    } else files = [{ ext: r.ext, data: r.data }];
+    saved = await api.saveSession({ id: saved?.id, type: r.mode, files });
+  };
+  await build(); check(id);
+  const done = btn('Fine', () => thanks(id)), again = btn('Rifai', async () => { const s = saved; begin(r.mode); if (s) api.deleteSession(s.id); }, 'sec');
+  const side = el('div', { className: 'side' }, el('h2', { textContent: { photo: 'Che bella foto!', gif: 'La tua GIF è pronta', boomerang: 'Il tuo boomerang è pronto', video: 'Il tuo video è pronto' }[r.mode] }));
+  if (r.mode === 'photo') {
+    if (C.filters) {
+      const box = el('div', { className: 'filters' });
+      for (const [k, f] of Object.entries(FILTERS)) box.append(el('button', { textContent: f.label, className: k === r.filter ? 'on' : '', onclick: (e) => {
+        r.filter = k; box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); backHome(C.reviewSeconds);
+        queue = queue.then(() => { if (id === run && r.filter === k) return build(); }).catch((x) => toast(x.message));
+      } }));
+      side.append(box);
+    }
+  } else {
+    const url = URL.createObjectURL(new Blob([r.data], { type: r.ext === 'gif' ? 'image/gif' : 'video/' + r.ext }));
+    out.append(r.ext === 'gif' ? el('img', { src: url }) : el('video', { src: url, autoplay: true, loop: true, controls: false }));
+  }
+  if (r.mode === 'photo' && C.printOn) side.append(printBox(() => queue.then(async () => ({ id: saved.id, data: await jpg(toPortrait(sheet.print), 0.96) })), id));
+  side.append(qrs, el('div', { className: 'big' }, done, again));
+  const q = await api.qr(saved.token); check(id);
+  if (q?.img) {
+    if (q.wifi) qrs.append(el('div', {}, el('img', { src: q.wifi, alt: '' }), '1. Entra nel Wi-Fi'));
+    qrs.append(el('div', {}, el('img', { src: q.img, alt: '' }), q.wifi ? '2. Scarica sul telefono' : 'Inquadra e scarica'));
+    qrs.dataset.url = q.url;
+  } else if (q?.error) qrs.append(el('p', { textContent: 'QR non disponibile: ' + q.error }));
+  show('solid', el('div', { className: 'review' }, out, side));
+  backHome(C.reviewSeconds);
+  if (r.mode === 'photo' && C.printOn && C.autoPrint) side.querySelector('.doprint').click();
+}
+
+function printBox(get, id) {
+  let n = 1;
+  const o = el('output', { textContent: '1' });
+  const go = btn('Stampa', async () => {
+    go.disabled = true; go.textContent = 'Invio…'; backHome(C.reviewSeconds);
+    const r = await api.print({ ...(await get()), copies: n });
+    if (id !== run) return;
+    if (r.ok) { go.textContent = 'In stampa'; toast('Ritira la foto dalla stampante'); } else { go.disabled = false; go.textContent = 'Stampa'; toast('Stampa non riuscita: ' + (r.error || 'errore della stampante')); }
+  }, 'doprint');
+  const set = (d) => { n = Math.max(1, Math.min(C.maxCopies, n + d)); o.textContent = n; backHome(C.reviewSeconds); };
+  return el('div', { className: 'big step' }, ...(C.maxCopies > 1 ? [btn('−', () => set(-1), 'sec'), o, btn('+', () => set(1), 'sec')] : []), go);
+}
+function thanks(id) { if (id !== run) return; run++; show('solid', el('h1', { textContent: 'Grazie!' })); backHome(2.5); }
+
+const eventUrl = (f) => 'booth://event/' + f.split('/').map(encodeURIComponent).join('/');
+const mediaEl = (f) => (/\.(mp4|webm)$/.test(f) ? el('video', { src: eventUrl(f), muted: true, preload: 'metadata' }) : el('img', { src: eventUrl(f), loading: 'lazy' }));
+async function gallery() {
+  const id = ++run; const list = (await api.sessions()).slice(0, 120);
+  if (id !== run) return;
+  show('solid', el('h2', { textContent: list.length ? 'Gli scatti della festa' : 'Ancora nessuno scatto' }),
+    el('div', { className: 'gal' }, ...list.map((s) => el('button', { onclick: () => openShot(s) }, mediaEl(s.files[0])))),
+    el('div', { className: 'big' }, btn('Indietro', home)));
+  backHome(60);
+}
+async function openShot(s) {
+  const id = ++run, m = mediaEl(s.files[0]);
+  if (m.tagName === 'VIDEO') Object.assign(m, { autoplay: true, loop: true, muted: false });
+  const side = el('div', { className: 'side' }), q = await api.qr(s.token);
+  if (id !== run) return;
+  if (q?.img) side.append(el('div', { className: 'qrs' }, ...(q.wifi ? [el('div', {}, el('img', { src: q.wifi, alt: '' }), '1. Entra nel Wi-Fi')] : []), el('div', {}, el('img', { src: q.img, alt: '' }), q.wifi ? '2. Scarica sul telefono' : 'Inquadra e scarica')));
+  if (s.type === 'photo' && C.printOn) side.append(printBox(async () => {
+    const im = await image(eventUrl(s.files[0])); let c = canvas(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0);
+    if (c.width * 2 < c.height) { const d = canvas(c.width * 2, c.height), g = d.getContext('2d'); g.drawImage(c, 0, 0); g.drawImage(c, c.width, 0); c = d; }
+    return { id: s.id, data: await jpg(toPortrait(c), 0.96) };
+  }, id));
+  side.append(el('div', { className: 'big' }, btn('Indietro', gallery)));
+  show('solid', el('div', { className: 'review' }, el('div', { className: 'out' }, m), side)); backHome(C.reviewSeconds);
+}
+
+// uscita operatore
+$('#exit').onclick = () => askPin();
+const exitHint = () => { $('#exitHint').textContent = 'Per tornare qui: tocca Esci in alto a sinistra o premi Esc' + (C.pin ? `, poi scrivi il PIN ${C.pin}.` : '.'); };
+let taps = [];
+$('#corner').onclick = () => { taps = [...taps.filter((t) => Date.now() - t < 3000), Date.now()]; if (taps.length >= 5) { taps = []; askPin(); } };
+function askPin() {
+  if (!C.pin) return leave();
+  run++; frozen = false; count.hidden = true;
+  // Conta solo la parte finale di ciò che si scrive: una cifra di troppo non blocca i tentativi dopo.
+  let v = '', lastK = '', lastT = 0, bad;
+  const d = el('h2', { textContent: 'PIN operatore' });
+  const add = (k) => {
+    const now = performance.now();
+    if (k === lastK && now - lastT < 180) return; // tocco letto due volte dallo schermo
+    lastK = k; lastT = now; backHome(20); clearTimeout(bad);
+    v = (v + k).slice(-C.pin.length);
+    if (v === C.pin) return leave();
+    d.textContent = '•'.repeat(v.length);
+    if (v.length >= C.pin.length) bad = setTimeout(() => { v = ''; d.textContent = 'PIN sbagliato, riprova'; }, 1500);
+  };
+  const clear = () => { v = ''; clearTimeout(bad); d.textContent = 'PIN operatore'; };
+  show('solid', d, el('div', { className: 'big pad' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => btn(k, () => add('' + k))), btn('✕', home, 'sec'), btn(0, () => add('0')), btn('C', clear, 'sec')));
+  pinKey = add; backHome(20);
+}
+let pinKey = null;
+addEventListener('keydown', (e) => {
+  if (!inGuest || e.repeat) return;
+  if (e.key === 'Escape') { e.preventDefault(); return askPin(); }
+  if (screen.querySelector('.pad')) { if (/^\d$/.test(e.key)) pinKey(e.key); return; }
+  if ([' ', 'Enter', 'PageDown', 'PageUp'].includes(e.key) && keyStart && Date.now() - lastAct > 600) { e.preventDefault(); lastAct = Date.now(); keyStart(); }
+});
+addEventListener('contextmenu', (e) => e.preventDefault());
+
+async function enter() {
+  const ms = Object.values(C.modes).some(Boolean);
+  if (!ms) return toast('Attiva almeno una modalità nella scheda Evento');
+  if (!live.src) toast('Attenzione: la macchina non è ancora pronta');
+  await setBackdrop(null);
+  applyTheme(); inGuest = true; $('#operator').hidden = true; guest.hidden = false;
+  await api.kiosk(true); home();
+}
+async function leave() {
+  run++; clearTimeout(idle); inGuest = false; frozen = false; guest.hidden = true; count.hidden = true; $('#operator').hidden = false;
+  await api.kiosk(false); I = await api.info(); await previewBackdrop(); openTab(tab);
+}
+$('#start').onclick = enter;
+
+// ============ aggiornamenti ============
+const upBtn = $('#update');
+let upFound = null, upBusy = false;
+$('#ver').textContent = 'Versione ' + I.version;
+function upIdle() { upFound = null; upBtn.className = ''; upBtn.textContent = 'Cerca aggiornamenti'; }
+async function checkUpdate(manual) {
+  if (upBusy) return;
+  upBusy = true;
+  if (manual) { upBtn.disabled = true; upBtn.textContent = 'Controllo…'; await flush(); }
+  const r = await api.updateCheck().catch((e) => ({ error: e.message }));
+  upBusy = false; upBtn.disabled = false; upIdle();
+  if (r.version && (!r.bad || manual)) {
+    upFound = r; upBtn.className = 'new'; upBtn.textContent = (r.full ? 'Scarica la ' : 'Aggiorna alla ') + r.version;
+    if (r.bad) toast(`La versione ${r.version} non si era avviata su questo PC. Puoi riprovare.`, 8000);
+  } else if (manual) toast(r.error || 'Hai già l\'ultima versione');
+}
+upBtn.onclick = async () => {
+  if (!upFound) return checkUpdate(true);
+  if (upFound.full) { toast('Questa versione cambia anche il motore: scarica lo zip completo da GitHub', 9000); return api.openRelease(); }
+  upBusy = true; upBtn.disabled = true; $('#start').disabled = true; upBtn.textContent = 'Scarico…';
+  await flush();
+  const r = await api.updateInstall();
+  if (r.ok) { upBtn.textContent = 'Riavvio…'; return; }
+  upBusy = false; upBtn.disabled = false; $('#start').disabled = false; toast(r.error, 8000); checkUpdate(false);
+};
+api.onUpdateProgress((p) => { upBtn.textContent = `Scarico… ${p}%`; });
+upIdle();
+setInterval(() => { if (!inGuest) checkUpdate(false); }, 3 * 3600e3);
+
+// ============ pannello operatore ============
+let saveT, pending = {};
+async function flush() { clearTimeout(saveT); const p = pending; pending = {}; if (Object.keys(p).length) { I = await api.saveCfg(p); if (I.shareError) toast('Condivisione: ' + I.shareError); } }
+function set(k, v, { now, redraw } = {}) {
+  C[k] = v; pending[k] = v; clearTimeout(saveT); saveT = setTimeout(flush, now ? 0 : 400);
+  exitHint(); sheetSoon(); if (redraw) openTab(tab);
+}
+const row = (label, ctl, hint) => el('div', { className: 'f' }, el('label', { textContent: label }), ctl, hint ? el('div', { className: 'hint', textContent: hint }) : null);
+const text = (k, o = {}) => el('input', { type: o.type || 'text', value: C[k], placeholder: o.ph || '', oninput: (e) => set(k, e.target.value) });
+const num = (k, min, max) => el('input', { type: 'number', min, max, value: C[k], onchange: (e) => { const v = Math.max(min, Math.min(max, Math.round(+e.target.value) || min)); e.target.value = v; set(k, v); } });
+const tick2 = (k, after) => el('input', { type: 'checkbox', checked: C[k], onchange: (e) => { set(k, e.target.checked); after?.(); } });
+const range = (k, min, max) => el('input', { type: 'range', min, max, value: C[k], oninput: (e) => set(k, +e.target.value) });
+const color = (k) => el('input', { type: 'color', value: C[k], oninput: (e) => { set(k, e.target.value); } });
+const select = (k, opts, after) => { const s = el('select', { onchange: async (e) => { set(k, e.target.value); await flush(); after?.(); } }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t }))); s.value = C[k]; if (s.selectedIndex < 0) s.selectedIndex = 0; return s; };
+const imgPick = (k) => el('div', { className: 'row' }, C[k] ? el('img', { src: assetUrl(C[k]), style: 'height:46px;max-width:120px;object-fit:contain' }) : null,
+  btn(C[k] ? 'Cambia' : 'Scegli immagine', async () => { const f = await api.pickImage(); if (f) set(k, f, { redraw: true }); }, 'btn'), C[k] ? btn('Togli', () => set(k, '', { redraw: true }), 'btn') : null);
+const head = (t, l) => [el('h1', { textContent: t }), el('p', { className: 'lead', textContent: l })];
+
+let sheetT, layoutShown = 0;
+const sample = canvas(1200, 800); drawDemo(0, sample);
+function sheetSoon() { clearTimeout(sheetT); sheetT = setTimeout(drawSheet, 120); }
+async function drawSheet() {
+  const l = C.layouts[layoutShown % Math.max(1, C.layouts.length)] || 'singola';
+  const old = [bdId, bdImg];
+  if (C.chroma) await setBackdrop('bosco');
+  const shot = treat(sample, 1200);
+  [bdId, bdImg] = old;
+  const o = await compose(l, [shot], C);
+  $('#sheet').replaceChildren(o.print);
+}
+const previewBackdrop = () => setBackdrop(C.chroma && tab === 'verde' ? 'bosco' : null);
+
+const TABS = {
+  evento: ['Evento', async () => [...head('Evento', 'Ogni evento ha la sua cartella con foto, GIF, video e originali.'),
+    row('Nome evento', text('eventName'), 'Compare sulla schermata iniziale e sulle stampe.'),
+    row('Seconda riga', text('eventSub')), row('Scrivi la data', tick2('date')),
+    row('Cosa possono fare', el('div', { className: 'row' }, ...Object.entries(MODES).map(([m, t]) => el('label', { className: 'row', style: 'gap:7px;font-weight:400;margin-right:12px' }, el('input', { type: 'checkbox', checked: C.modes[m], onchange: (e) => set('modes', { ...C.modes, [m]: e.target.checked }) }), t)))),
+    row('Conto alla rovescia', num('countdown', 1, 15), 'Secondi prima del primo scatto.'), row('Tra uno scatto e l\'altro', num('nextCountdown', 1, 10)),
+    row('Durata video', num('videoSeconds', 3, 60), 'In secondi.'), row('Torna alla home dopo', num('reviewSeconds', 10, 300), 'Secondi senza tocchi sulla schermata finale.'),
+    row('Filtri foto', tick2('filters')), row('Galleria per gli ospiti', tick2('gallery'), 'Se la attivi, tutti possono vedere e scaricare gli scatti di tutti.'), row('Suoni', tick2('sounds')),
+    row('PIN per uscire', el('input', { type: 'text', inputMode: 'numeric', maxLength: 8, value: C.pin, oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, ''); set('pin', e.target.value); } }), 'Vuoto: nessun PIN.'),
+    row('Aggiornamenti da GitHub', text('repo'), 'Nome utente e progetto, separati da una barra.')]],
+  camera: ['Fotocamera', async () => {
+    const devs = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+    const list = (k) => [['', 'Predefinito'], ...devs.filter((d) => d.kind === k && d.deviceId !== 'default').map((d, i) => [d.deviceId, d.label || 'Dispositivo ' + (i + 1)])];
+    const parts = [...head('Fotocamera', 'La Canon si comanda via USB con digiCamControl, un programma gratuito da installare a parte.'),
+      row('Sorgente', select('source', [['dslr', 'Reflex Canon o Nikon via USB'], ['webcam', 'Webcam'], ['demo', 'Prova senza macchina']], async () => { openTab('camera'); await openSource(); }))];
+    if (C.source === 'webcam') parts.push(row('Webcam', select('webcamId', list('videoinput'), openSource)));
+    if (C.source === 'dslr') parts.push(
+      row('Collegamento', el('div', { className: 'row' }, btn('Collega di nuovo', () => openSource(), 'btn'), btn('Scatta una prova', async () => { toast('Scatto…'); const r = await api.camCapture(); toast(r.ok ? 'Scatto riuscito: la foto è nella cartella Originali' : 'Scatto non riuscito: ' + r.error, 8000); }, 'btn'))),
+      row('Metodo di scatto', select('dccMethod', [['auto', 'Automatico'], ['live', 'Dal live view (più veloce)'], ['stop', 'Chiudi il live view e scatta']]), 'Se lo scatto non parte o è lento, prova gli altri due.'),
+      row('Scatta senza autofocus', tick2('noAf'), 'Consigliato: metti a fuoco una volta e sposta l\'obiettivo su MF. Vale per il metodo che chiude il live view.'),
+      row('Porta digiCamControl', num('dccPort', 1, 65535)),
+      row('Percorso programma', el('div', { className: 'row' }, el('span', { textContent: C.dccExe || 'Automatico' }), btn('Cerca CameraControl.exe', async () => { const f = await api.pickExe(); if (f) set('dccExe', f, { redraw: true }); }, 'btn'))),
+      el('h1', { textContent: 'Prima volta', style: 'font-size:20px;margin-top:26px' }),
+      el('ol', {}, ...['Installa digiCamControl e chiudi EOS Utility, che altrimenti tiene occupata la macchina.', 'Apri digiCamControl, vai in File, Settings, Webserver e attiva il server web e le azioni dal server web. Poi chiudilo e riaprilo.', 'Sulla Canon: ghiera su M, qualità JPG (non RAW), spegnimento automatico disattivato, obiettivo su MF dopo aver messo a fuoco.', 'Collega il cavo USB, accendi la macchina e premi Collega di nuovo.'].map((t) => el('li', { textContent: t }))),
+      btn('Apri il sito di digiCamControl', () => api.openSite(), 'btn'));
+    parts.push(row('Anteprima a specchio', tick2('mirror'), 'Solo sullo schermo: le foto restano dritte.'), row('Microfono per i video', select('micId', list('audioinput'))));
+    return parts;
+  }],
+  grafica: ['Grafica', async () => {
+    const lay = el('div', { className: 'row' });
+    for (const [k, l] of Object.entries(LAYOUTS)) lay.append(el('button', { className: 'pick' + (C.layouts.includes(k) ? ' on' : ''), onclick: () => {
+      const has = C.layouts.includes(k); if (has && C.layouts.length === 1) return toast('Serve almeno un formato');
+      const v = has ? C.layouts.filter((x) => x !== k) : [...C.layouts, k]; layoutShown = has ? 0 : v.length - 1; set('layouts', v, { redraw: true });
+    } }, thumb((await compose(k, [], C)).print, 240), l.label));
+    const themes = el('div', { className: 'row' }, ...Object.entries(THEMES).map(([k, t]) => { const s = el('div', { className: 'sw', textContent: 'Aa' }); s.style.cssText = `background:${t.bg};color:${t.ink}`; return el('button', { className: 'pick' + (C.theme === k ? ' on' : ''), onclick: () => { const { label, ...v } = t; for (const [a, b] of Object.entries(v)) { C[a] = b; pending[a] = b; } set('theme', k, { redraw: true }); applyTheme(); } }, s, t.label); }));
+    return [...head('Grafica', 'Scegli uno o più formati: se sono più di uno, decide l\'ospite.'), row('Formati', lay), row('Tema', themes),
+      row('Colore sfondo', color('bg')), row('Colore scritte', color('ink')), row('Colore dettagli', color('accent')),
+      row('Carattere del titolo', select('font', [['Pacifico', 'Pacifico'], ['Playfair', 'Playfair Display'], ['Bricolage', 'Bricolage']])), row('Decorazioni', tick2('decor')),
+      row('Logo', imgPick('logo')), row('Immagine di sfondo', imgPick('background')),
+      row('Cornice orizzontale', imgPick('overlayL'), 'PNG trasparente 1800 x 1200, sopra le foto.'), row('Cornice verticale e strisce', imgPick('overlayP'), 'PNG trasparente 1200 x 1800.')];
+  }],
+  verde: ['Sfondo verde', async () => {
+    const box = el('div', { className: 'row' });
+    for (const b of backdrops(C)) { const im = await backdrop(b.id); if (!im) continue; box.append(el('div', { className: 'pick' }, thumb(im, 240), b.label, b.id.startsWith('f:') ? btn('Togli', () => set('backdrops', C.backdrops.filter((f) => 'f:' + f !== b.id), { redraw: true }), 'link') : null)); }
+    const pickKey = btn('Prendi il colore dall\'anteprima', () => {
+      toast('Clicca sul telo verde nell\'anteprima dal vivo'); const old = bdImg; bdImg = null; mini.style.cursor = 'crosshair';
+      mini.addEventListener('click', (e) => {
+        const b = mini.getBoundingClientRect(); const d = mini.getContext('2d').getImageData(Math.max(0, ((e.clientX - b.x) / b.width) * mini.width - 4), Math.max(0, ((e.clientY - b.y) / b.height) * mini.height - 4), 8, 8).data;
+        const m = [0, 1, 2].map((k) => { let s = 0; for (let i = k; i < d.length; i += 4) s += d[i]; return Math.round(s / (d.length / 4)); });
+        mini.style.cursor = ''; bdImg = old; set('keyColor', '#' + m.map((x) => x.toString(16).padStart(2, '0')).join(''), { redraw: true });
+      }, { once: true });
+    }, 'btn');
+    return [...head('Sfondo verde', 'Serve un telo verde o blu, teso e illuminato in modo uniforme. L\'anteprima a destra mostra il risultato.'),
+      row('Attivo', tick2('chroma', previewBackdrop)), row('Colore del telo', el('div', { className: 'row' }, color('keyColor'), pickKey)),
+      row('Tolleranza', range('keyTol', 5, 90), 'Alzala se resta del verde, abbassala se spariscono pezzi di persona.'), row('Morbidezza bordi', range('keySoft', 1, 50)),
+      row('Sfondi', el('div', {}, box, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Aggiungi un\'immagine', async () => { const f = await api.pickImage(); if (f) set('backdrops', [...C.backdrops, f], { redraw: true }); }, 'btn'))))];
+  }],
+  stampa: ['Stampa', async () => {
+    const pr = await api.printers().catch(() => []);
+    return [...head('Stampa', 'Formato 10x15 a 300 punti per pollice. Il bordo assente si imposta nel driver della stampante.'),
+      row('Permetti la stampa', tick2('printOn')), row('Stampante', select('printer', [['', pr.length ? 'Predefinita di Windows' : 'Nessuna stampante trovata'], ...pr.map((p) => [p.name, p.label])])),
+      row('Carta', select('paper', [['10x15', '10x15 cm (4x6 pollici)'], ['driver', 'Quella impostata nel driver']]), 'Se la stampa esce tagliata o con bordi strani, prova quella del driver.'),
+      row('Ingrandimento', num('zoom', 80, 115), 'In percentuale: serve a togliere o recuperare un bordino.'), row('Copie massime', num('maxCopies', 1, 10)), row('Stampa da sola', tick2('autoPrint'), 'Stampa una copia appena la foto è pronta.'),
+      row('Prova', btn('Stampa una pagina di prova', async () => { await flush(); const shot = treat(sample, 1800); const o = await compose(C.layouts[0], [shot], C); const r = await api.print({ data: await jpg(toPortrait(o.print)), copies: 1 }); toast(r.ok ? 'Prova inviata alla stampante' : 'Stampa non riuscita: ' + r.error); }, 'btn')),
+      el('p', { className: 'lead', textContent: 'Le strisce escono due per foglio, affiancate. Per separarle usa il taglio 5x15 del driver, se la stampante lo ha, o una taglierina.' })];
+  }],
+  condividi: ['QR e telefoni', async () => [...head('QR e telefoni', 'L\'ospite inquadra il QR e scarica i suoi file dal PC. Il telefono deve essere sulla stessa rete Wi-Fi; internet non serve.'),
+    row('QR attivo', tick2('shareOn')), row('Indirizzo del PC', select('shareIp', [['', 'Automatico'], ...I.addresses.map((a) => [a.address, `${a.address} (${a.name})`])]), I.addresses.length ? '' : 'Il PC non è collegato a nessuna rete.'),
+    row('Porta', num('sharePort', 1024, 65535)), row('Nome Wi-Fi', text('wifiName'), 'Se lo scrivi, compare un secondo QR che collega il telefono alla rete.'), row('Password Wi-Fi', text('wifiPass', { type: 'password' })),
+    el('p', { className: 'lead', textContent: 'Se Windows chiede il permesso di rete per NookBooth, consenti le reti private e anche quelle pubbliche se il Wi-Fi dell\'evento è impostato così.' })]],
+  scatti: ['Scatti', async () => {
+    const list = await api.sessions(); I = await api.info();
+    return [...head('Scatti', `${list.length} scatti e ${I.prints} stampe in questo evento.`), el('div', { className: 'row', style: 'margin-bottom:20px' }, btn('Apri la cartella', () => api.openFolder(), 'btn')),
+      el('div', { className: 'shots' }, ...list.slice(0, 200).map((s) => el('figure', {}, mediaEl(s.files[0]), el('figcaption', {}, MODES[s.type] + ' ' + new Date(s.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }), btn('Cestina', async () => { await api.deleteSession(s.id); openTab('scatti'); })))))];
+  }],
+};
+let tab = 'evento', tabRun = 0;
+async function openTab(t) {
+  const same = t === tab, top = $('#panel').scrollTop, n = ++tabRun; tab = t;
+  $('#tabs').replaceChildren(...Object.entries(TABS).map(([k, [l]]) => btn(l, () => openTab(k), k === t ? 'on' : '')));
+  await flush();
+  const kids = await TABS[t][1]();
+  if (n !== tabRun) return;
+  $('#panel').replaceChildren(...kids); $('#panel').scrollTop = same ? top : 0;
+  await previewBackdrop(); sheetSoon();
+}
+applyTheme();
+exitHint();
+await openTab('evento');
+await openSource();
+api.updateReady();
+checkUpdate(false);

@@ -1,0 +1,241 @@
+const { app, BrowserWindow, ipcMain, dialog, shell, session, protocol, powerSaveBlocker, net } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+const QRCode = require('qrcode');
+const { DccCamera } = require('./lib/camera');
+const { ShareServer, addresses } = require('./lib/share');
+const updater = require('./lib/updater');
+
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+protocol.registerSchemesAsPrivileged([{ scheme: 'booth', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
+
+const DEFAULTS = {
+  eventName: 'Buon Natale', eventSub: 'Natale 2026', date: true,
+  modes: { photo: true, gif: true, boomerang: true, video: true },
+  source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
+  countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 40, sounds: true, filters: true, gallery: true, pin: '1234',
+  layouts: ['strisce', 'singola', 'griglia'],
+  theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', font: 'Pacifico', decor: true,
+  logo: '', background: '', overlayL: '', overlayP: '',
+  chroma: false, keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
+  printOn: true, printer: '', paper: '10x15', autoPrint: false, maxCopies: 3, zoom: 100,
+  repo: 'srtdnl97ITA/nookbooth',
+  shareOn: true, sharePort: 8095, shareIp: '', wifiName: '', wifiPass: '',
+};
+
+let win, cfg, blocker;
+const base = () => process.env.NOOKBOOTH_DIR || path.join(app.getPath('documents'), 'NookBooth');
+const cfgFile = () => path.join(base(), 'impostazioni.json');
+const assets = () => path.join(base(), 'Grafica');
+const safe = (s) => (String(s).normalize('NFC').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.+$/, '').slice(0, 60) || 'Evento');
+const eventDir = () => path.join(base(), 'Eventi', safe(cfg.eventName));
+const dbFile = () => path.join(eventDir(), 'scatti.json');
+
+function writeJson(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file + '.tmp', JSON.stringify(data, null, 1));
+  fs.renameSync(file + '.tmp', file);
+}
+function readJson(file, def) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return def; } }
+function loadCfg() {
+  const c = readJson(cfgFile(), {});
+  cfg = { ...DEFAULTS, ...c, modes: { ...DEFAULTS.modes, ...(c.modes || {}) } };
+}
+
+let db = [];
+const share = new ShareServer(() => cfg.eventName);
+function loadDb() {
+  db = readJson(dbFile(), []);
+  for (const s of db) share.restore(s.token, s.files.map((f) => path.join(eventDir(), f)));
+}
+
+const send = (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); };
+const cam = new DccCamera({ onFrame: (b) => send('frame', b), onStatus: (s) => send('cam-status', s) });
+
+const inside = (dir, f) => { const r = path.relative(dir, f); return r && !r.startsWith('..') && !path.isAbsolute(r); };
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280, height: 820, minWidth: 980, minHeight: 640, backgroundColor: '#0b1730', autoHideMenuBar: true, show: false,
+    icon: path.join(__dirname, 'ui', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
+  });
+  win.removeMenu();
+  win.once('ready-to-show', () => win.show());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.loadURL('booth://app/index.html');
+}
+
+app.on('second-instance', () => { if (win) { win.restore(); win.focus(); } });
+app.on('window-all-closed', () => app.quit());
+app.on('before-quit', () => { if (cam.live) cam.stopLive(); });
+
+app.whenReady().then(async () => {
+  loadCfg();
+  loadDb();
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media'));
+  protocol.handle('booth', (req) => {
+    const u = new URL(req.url);
+    const rel = decodeURIComponent(u.pathname).slice(1);
+    const root = { app: path.join(__dirname, 'ui'), event: eventDir(), asset: assets() }[u.host];
+    const file = root && path.join(root, rel);
+    if (!file || !inside(root, file)) return new Response('', { status: 404 });
+    return net.fetch(pathToFileURL(file).toString(), { headers: req.headers }).catch(() => new Response('', { status: 404 }));
+  });
+  createWindow();
+  if (cfg.shareOn) await share.start(cfg.sharePort);
+});
+
+// ---------- impostazioni ----------
+const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => fn(...a));
+
+const info = () => ({ version: updater.VERSION, cfg, base: base(), eventDir: eventDir(), count: db.length, prints: db.reduce((n, s) => n + (s.prints || 0), 0), addresses: addresses(), shareError: share.error });
+handle('info', info);
+handle('save-cfg', async (patch) => {
+  const before = { ...cfg };
+  cfg = { ...cfg, ...patch };
+  writeJson(cfgFile(), cfg);
+  if (safe(before.eventName) !== safe(cfg.eventName)) loadDb();
+  if (before.shareOn !== cfg.shareOn || before.sharePort !== cfg.sharePort) {
+    if (cfg.shareOn) await share.start(cfg.sharePort); else await share.stop();
+  }
+  return info();
+});
+handle('printers', async () => (await win.webContents.getPrintersAsync()).map((p) => ({ name: p.name, label: p.displayName || p.name })));
+handle('pick-image', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Scegli un\'immagine', filters: [{ name: 'Immagini', extensions: ['png', 'jpg', 'jpeg', 'webp'] }], properties: ['openFile'] });
+  if (r.canceled) return '';
+  fs.mkdirSync(assets(), { recursive: true });
+  const src = r.filePaths[0];
+  const name = `${Date.now()}-${safe(path.basename(src)).replace(/[#%?]/g, '_')}`;
+  fs.copyFileSync(src, path.join(assets(), name));
+  return name;
+});
+handle('pick-exe', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Trova CameraControl.exe', filters: [{ name: 'digiCamControl', extensions: ['exe'] }], properties: ['openFile'] });
+  return r.canceled ? '' : r.filePaths[0];
+});
+handle('open-folder', () => { fs.mkdirSync(eventDir(), { recursive: true }); return shell.openPath(eventDir()); });
+handle('open-site', () => shell.openExternal('https://digicamcontrol.com/download'));
+
+handle('kiosk', (on) => {
+  win.setKiosk(on);
+  win.setAlwaysOnTop(on, 'screen-saver');
+  if (on) { win.focus(); if (!blocker) blocker = powerSaveBlocker.start('prevent-display-sleep'); }
+  else if (blocker) { powerSaveBlocker.stop(blocker); blocker = null; }
+});
+
+// ---------- aggiornamenti ----------
+let found = null;
+handle('update-ready', () => updater.confirm());
+handle('update-check', async () => { found = null; const r = await updater.check(cfg.repo); if (r.version) found = r; return r; });
+handle('update-install', async () => {
+  if (!found || found.full) return { ok: false, error: 'Nessun aggiornamento da installare' };
+  try {
+    await updater.install(cfg.repo, found, (p) => send('update-progress', p));
+    setTimeout(() => { app.relaunch(); app.quit(); }, 800);
+    return { ok: true };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+handle('open-release', () => shell.openExternal(`https://github.com/${cfg.repo}/releases/latest`));
+
+// ---------- reflex ----------
+handle('cam-start', async () => {
+  const ok = await cam.connect({ port: cfg.dccPort, exe: cfg.dccExe, method: cfg.dccMethod, folder: path.join(eventDir(), 'Originali') });
+  if (ok) { await cam.startLive(); win.focus(); }
+  return ok;
+});
+handle('cam-stop', () => (cam.live ? cam.stopLive() : null));
+handle('cam-capture', async () => {
+  try {
+    const f = await cam.capture({ noAf: cfg.noAf });
+    if (win.isKiosk()) win.moveTop();
+    return { ok: true, data: f.data };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+
+// ---------- salvataggio, condivisione, stampa ----------
+const FOLDERS = { photo: 'Foto', gif: 'GIF', boomerang: 'GIF', video: 'Video' };
+handle('save-session', async ({ id, type, files }) => {
+  if (!FOLDERS[type]) throw new Error('tipo non valido');
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  const old = id && db.find((s) => s.id === id);
+  const stamp = old ? old.id : `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  const dir = path.join(eventDir(), FOLDERS[type]);
+  fs.mkdirSync(dir, { recursive: true });
+  const rel = files.map((f, i) => {
+    if (!/^(jpg|gif|mp4|webm)$/.test(f.ext)) throw new Error('formato non valido');
+    const name = `${stamp}${i ? '-' + i : ''}.${f.ext}`;
+    fs.writeFileSync(path.join(dir, name), Buffer.from(f.data));
+    return `${FOLDERS[type]}/${name}`;
+  });
+  let s = old;
+  if (s) s.files = rel;
+  else {
+    s = { id: stamp, type, files: rel, token: share.add([]), prints: 0, at: d.toISOString() };
+    db.push(s);
+  }
+  share.restore(s.token, rel.map((f) => path.join(eventDir(), f)));
+  writeJson(dbFile(), db);
+  return s;
+});
+handle('sessions', () => db.slice().reverse());
+handle('delete-session', async (id) => {
+  const s = db.find((x) => x.id === id);
+  if (!s) return;
+  for (const f of s.files) await shell.trashItem(path.join(eventDir(), f)).catch(() => {});
+  share.items.delete(s.token);
+  db = db.filter((x) => x !== s);
+  writeJson(dbFile(), db);
+});
+
+const wifiEsc = (s) => s.replace(/([\\;,:"])/g, '\\$1');
+handle('qr', async (token) => {
+  if (!cfg.shareOn) return null;
+  if (share.error) return { error: share.error };
+  const ips = addresses();
+  const ip = (ips.find((a) => a.address === cfg.shareIp) || ips[0] || {}).address;
+  if (!ip) return { error: 'Il PC non è collegato a nessuna rete' };
+  const opt = { margin: 2, width: 560, errorCorrectionLevel: 'M' };
+  const url = `http://${ip}:${share.port}/s/${token}`;
+  const out = { url, img: await QRCode.toDataURL(url, opt) };
+  if (cfg.wifiName) out.wifi = await QRCode.toDataURL(`WIFI:T:${cfg.wifiPass ? 'WPA' : 'nopass'};S:${wifiEsc(cfg.wifiName)};P:${wifiEsc(cfg.wifiPass)};;`, opt);
+  return out;
+});
+
+async function printWindow(data) {
+  const tmp = path.join(app.getPath('temp'), `nookbooth-${Date.now()}`);
+  fs.mkdirSync(tmp, { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'p.jpg'), Buffer.from(data));
+  const page = cfg.paper === '10x15' ? '@page{size:4in 6in;margin:0}' : '@page{margin:0}';
+  fs.writeFileSync(path.join(tmp, 'p.html'), `<!doctype html><style>${page}html,body{margin:0;height:100%;overflow:hidden}img{display:block;width:100vw;height:100vh;object-fit:contain;transform:scale(${(+cfg.zoom || 100) / 100})}</style><img src="p.jpg">`);
+  const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
+  await w.loadFile(path.join(tmp, 'p.html'));
+  return { w, done: () => { w.destroy(); fs.rmSync(tmp, { recursive: true, force: true }); } };
+}
+handle('print', async ({ id, data, copies }) => {
+  const { w, done } = await printWindow(data);
+  const opt = { silent: true, printBackground: true, margins: { marginType: 'none' }, copies: Math.max(1, Math.min(20, copies | 0)) };
+  if (cfg.printer) opt.deviceName = cfg.printer;
+  if (cfg.paper === '10x15') opt.pageSize = { width: 101600, height: 152400 };
+  try {
+    const list = await w.webContents.getPrintersAsync();
+    if (!list.length) return { ok: false, error: 'Nessuna stampante installata su questo PC' };
+    if (cfg.printer && !list.some((p) => p.name === cfg.printer)) return { ok: false, error: `Stampante "${cfg.printer}" non trovata` };
+    const r = await new Promise((res) => w.webContents.print(opt, (ok, why) => res({ ok, error: why })));
+    const s = db.find((x) => x.id === id);
+    if (r.ok && s) { s.prints = (s.prints || 0) + opt.copies; writeJson(dbFile(), db); }
+    return r;
+  } catch (e) { return { ok: false, error: e.message }; } finally { done(); }
+});
+if (process.env.NOOKBOOTH_TEST) {
+  handle('print-pdf', async (data) => {
+    const { w, done } = await printWindow(data);
+    const b = await w.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true });
+    done();
+    return b;
+  });
+}
