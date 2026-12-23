@@ -18,11 +18,11 @@ return o});
 for(const [n,v] of Object.entries(r)){ok(n,v.resto<20&&v.persone.every(p=>p[1]>235)&&v.usaGpu===n.endsWith('gpu'));console.log('   ',JSON.stringify(v))}
 await w.click('#tabs button:has-text("Sfondo verde")');await wait();
 const mini=()=>w.evaluate(()=>[...document.querySelector('#miniLive').getContext('2d').getImageData(12,12,1,1).data].slice(0,3)),verde=p=>p[1]>p[0]*1.6&&p[1]>p[2]*1.6;
-ok('prima si vede il telo',verde(await mini()));const pk=w.locator('#panel .pick');ok('undici sfondi',await pk.count()===11);
-await pk.nth(1).click();await wait();ok('stampa riaccesa con il QR',cfg().printOn===true);ok('un tocco accende e sceglie',cfg().chroma===true&&cfg().bdFixed&&!verde(await mini())&&await w.locator('#panel .pick.on').count()===1);await S('v1');
-await w.click('#panel .pick:has-text("Caminetto")');await wait(1200);ok('raccolta gia dentro',cfg().bdFixed==='f:stock:sfondi/caminetto'&&await w.locator('#panel .pick.on').count()===1);await S('v2');
+ok('prima si vede il telo',verde(await mini()));const pk=w.locator('#panel .pick');ok('diciannove sfondi',await pk.count()===19);
+await w.click('#panel .pick:has-text("Slitta")');await wait();ok('stampa riaccesa con il QR',cfg().printOn===true);ok('un tocco accende e sceglie',cfg().chroma===true&&cfg().bdFixed&&!verde(await mini())&&await w.locator('#panel .pick.on').count()===1);await S('v1');
+await w.click('#panel .pick:has-text("Mercatino")');await wait(1200);ok('raccolta gia dentro',cfg().bdFixed==='f:stock:scene/mercatino'&&await w.locator('#panel .pick.on').count()===1);await S('v2');
 await w.click('.model:has(.pick:has-text("Notte stellata")) .btn');await wait(1200);ok('nascosto agli ospiti',cfg().bdOff.length===1);
-await w.click('#start');await w.click('#screen button:text-is("Foto")');await w.waitForSelector('.cards button');await wait();ok('dieci sfondi per gli ospiti',await w.locator('.cards button').count()===10);
+await w.click('#start');await w.click('#screen button:text-is("Foto")');await w.waitForSelector('.cards button');await wait();ok('diciotto sfondi per gli ospiti',await w.locator('.cards button').count()===18);
 ok('ci stanno tutti',await w.evaluate(()=>[...document.querySelectorAll('.cards button,#screen .link')].every(b=>{const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth})));await S('v4');await w.click('#screen .link');await w.click('#exit').catch(()=>{});await wait(900);
 await w.click('label:text-is("Gli ospiti scelgono lo sfondo")');await wait(1500);ok('anche la scritta si tocca',cfg().bdGuest===false);
 await w.click('#start');await w.click('#screen button:text-is("Foto")');await w.waitForSelector('.review .qrs img',{timeout:20000});await wait();ok('tasto Stampa e QR',await w.locator('.review .doprint').count()===1);await S('v3');

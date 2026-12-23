@@ -10,6 +10,16 @@ export const STOCK = {
     caminetto: { label: 'Caminetto', forms: 'ovs', bg: '#4a2b18', ink: '#fff4dc', accent: '#ffd27a' },
     capodanno: { label: 'Capodanno', forms: 'ovs', bg: '#161514', ink: '#fff1cf', accent: '#f0c869' },
   },
+  scene: { // solo per lo sfondo verde
+    slitta: { label: 'Slitta di Babbo Natale', forms: 'o' },
+    laboratorio: { label: 'Laboratorio degli elfi', forms: 'o' },
+    palla: { label: 'Palla di neve', forms: 'o' },
+    zenzero: { label: 'Casa di pan di zenzero', forms: 'o' },
+    regali: { label: 'Montagna di regali', forms: 'o' },
+    baita: { label: 'Baita e aurora', forms: 'o' },
+    mercatino: { label: 'Mercatino di Natale', forms: 'o' },
+    terrazza: { label: 'Capodanno in terrazza', forms: 'o' },
+  },
   cornici: {
     fiocchi: { label: 'Fiocchi rossi', forms: 'ov', bg: '#7d1522' },
     palline: { label: 'Palline', forms: 'ov', bg: '#5c1520' },

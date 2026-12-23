@@ -194,7 +194,7 @@ async function begin(mode) {
     if (C.chroma && !C.bdGuest) { await setBackdrop(C.bdFixed); if (!bdImg) await setBackdrop('bosco'); check(id); }
     else if (C.chroma) {
       const items = [];
-      for (const b of backdrops(C).filter((x) => !C.bdOff.includes(x.id))) { const im = await backdrop(b.id).catch(() => null); if (im) items.push({ id: b.id, label: b.label, pic: thumb(im, 420) }); }
+      for (const b of backdrops(C).filter((x) => !C.bdOff.includes(x.id))) { const pic = await bdPic(b.id, 420); if (pic) items.push({ id: b.id, label: b.label, pic }); }
       check(id); await setBackdrop(items.length > 1 ? await choose('Dove vuoi essere?', items, id) : items[0]?.id || 'bosco'); check(id);
     }
     if (!live.src) throw new Error('La macchina fotografica non è pronta');
@@ -538,6 +538,12 @@ async function drawSheet() {
   const o = await compose(l, [shot], C);
   $('#sheet').replaceChildren(C.printOn ? o.print : o.share);
 }
+// Miniatura di uno sfondo: quelli della raccolta hanno già la loro, senza aprire l'immagine grande
+async function bdPic(id, w) {
+  if (id.startsWith('f:stock:')) return el('img', { src: stockUrl(id.slice(2), 3, 2, true), alt: '' });
+  const im = await backdrop(id).catch(() => null);
+  return im && thumb(im, w);
+}
 const chosen = async () => (await backdrop(C.bdFixed).catch(() => null)) || backdrop('bosco'); // l'immagine può essere stata tolta
 const previewBackdrop = async () => { bdId = null; bdImg = C.chroma && tab === 'verde' ? await chosen() : null; };
 
@@ -596,8 +602,8 @@ const TABS = {
   }],
   verde: ['Sfondo verde', async () => {
     const box = el('div', { className: 'row' });
-    for (const b of backdrops(C)) { const im = await backdrop(b.id).catch(() => null); if (!im) continue; const off = C.bdOff.includes(b.id); box.append(el('div', { className: 'model' + (off ? ' off' : '') },
-      el('button', { className: 'pick' + (C.bdFixed === b.id ? ' on' : ''), onclick: () => { set('chroma', true); set('bdFixed', b.id, { redraw: true }); } }, thumb(im, 240), b.label),
+    for (const b of backdrops(C)) { const pic = await bdPic(b.id, 240); if (!pic) continue; const off = C.bdOff.includes(b.id); box.append(el('div', { className: 'model' + (off ? ' off' : '') },
+      el('button', { className: 'pick' + (C.bdFixed === b.id ? ' on' : ''), onclick: () => { set('chroma', true); set('bdFixed', b.id, { redraw: true }); } }, pic, b.label),
       b.own ? btn('Togli', () => set('backdrops', C.backdrops.filter((f) => 'f:' + f !== b.id), { redraw: true }), 'btn')
         : btn(off ? 'Mostra' : 'Nascondi', () => set('bdOff', off ? C.bdOff.filter((x) => x !== b.id) : [...C.bdOff, b.id], { redraw: true }), 'btn'))); }
     const pickKey = btn('Prendi il colore dall\'anteprima', () => {

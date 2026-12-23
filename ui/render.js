@@ -277,7 +277,8 @@ const SCENES = {
 };
 const drawn = new Map();
 export function backdrops(c) {
-  return [...Object.entries(SCENES).map(([id, [label]]) => ({ id, label })), ...Object.entries(STOCK.sfondi).map(([id, it]) => ({ id: 'f:stock:sfondi/' + id, label: it.label })),
+  const stock = (kind) => Object.entries(STOCK[kind]).map(([id, it]) => ({ id: `f:stock:${kind}/${id}`, label: it.label }));
+  return [...stock('scene'), ...stock('sfondi'), ...Object.entries(SCENES).map(([id, [label]]) => ({ id, label })),
     ...c.backdrops.filter((f) => !stockItem(f)).map((f, i) => ({ id: 'f:' + f, label: 'Sfondo ' + (i + 1), own: true }))];
 }
 export async function backdrop(id) {
