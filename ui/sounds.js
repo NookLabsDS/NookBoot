@@ -3,7 +3,7 @@
 export const PHRASES = ['Sorridi! Cheese!', 'Dite cheese!', 'Sorridete!', 'Buon Natale!', 'Tutti insieme: auguri!', 'Fate una faccia buffa!', 'Mandate un bacio!'];
 export const COUNT = { campanelli: 'Campanelli', slitta: 'Sonagli della slitta', marimba: 'Marimba', timpani: 'Timpani', legno: 'Tic tac', bip: 'Bip', '': 'Nessuno' };
 export const SHOT = { otturatore: 'Macchina fotografica', raffica: 'Raffica di scatti', '': 'Nessuno' };
-export const MUSIC = { jingle: 'Jingle Bells', auguri: 'We Wish You a Merry Christmas', ghirlande: 'Deck the Halls', campane: 'Campane', magia: 'Magia', fanfara: 'Fanfara', '*': 'Una diversa ogni volta', '': 'Nessuna' };
+export const MUSIC = { jingle: 'Jingle Bells', auguri: 'We Wish You a Merry Christmas', ghirlande: 'Deck the Halls', campane: 'Campane', magia: 'Magia', fanfara: 'Fanfara', compleanno: 'Tanti auguri a te', nozze: 'Marcia nuziale', festa: 'Festa', brivido: 'Brivido', '*': 'Una diversa ogni volta', '': 'Nessuna' };
 
 let ac;
 const vol = (c) => (c.volume ?? 80) / 80;
@@ -34,7 +34,7 @@ const fade = (to, secs) => { const t = ac.currentTime, p = tune.g.gain; p.cancel
 function stopTune() { if (!tune) return; fade(0, 0.25); tune.s.stop(ac.currentTime + 0.3); tune = null; }
 export function music(c) {
   stopTune();
-  const l = names(MUSIC), k = c.readyMusic === '*' ? l[Math.floor(Math.random() * l.length)] : c.readyMusic;
+  const l = c.xmas === false ? ['festa', 'fanfara', 'magia', 'campane'] : ['jingle', 'auguri', 'ghirlande', 'campane', 'magia'], k = c.readyMusic === '*' ? l[Math.floor(Math.random() * l.length)] : c.readyMusic;
   const mine = tune = play(c, `musica-${k}`, 0.7);
   if (mine) mine.s.onended = () => { if (tune === mine) tune = null; };
 }
@@ -53,7 +53,7 @@ voices(); // la prima richiesta avvia il caricamento dell'elenco
 export const italians = () => voices().filter((v) => /^it/i.test(v.lang));
 // Per le frasi scritte a mano: la voce scelta, altrimenti una femminile (Elsa, Isabella) prima di Cosimo
 const windowsVoice = (c) => { const l = italians(); return l.find((v) => 'w:' + v.name === c.voiceName) || l.find((v) => /elsa|isabella/i.test(v.name)) || l[0] || voices()[0]; };
-export const phrase = (t) => (t === '*' ? PHRASES[Math.floor(Math.random() * PHRASES.length)] : t);
+export const phrase = (t, c) => { if (t !== '*') return t; const l = PHRASES.filter((p) => c?.xmas !== false || p !== 'Buon Natale!'); return l[Math.floor(Math.random() * l.length)]; };
 
 let clip = null;
 const quiet = () => { clip?.pause(); clip = null; window.speechSynthesis?.cancel(); };

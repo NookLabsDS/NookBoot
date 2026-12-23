@@ -1,0 +1,17 @@
+// Occasioni: si creano dai modelli pronti, si passa dall'una all'altra senza perdere modifiche, stile uguale su tutte le schermate.
+const {_electron}=require('playwright');const fs=require('fs');const T=process.env.T,D=T+'/d18';fs.rmSync(D,{recursive:true,force:true});fs.mkdirSync(D,{recursive:true});fs.mkdirSync(T+'/l',{recursive:true});
+fs.writeFileSync(D+'/impostazioni.json',JSON.stringify({look:2,sharePort:8147,countdown:1,nextCountdown:1,cheeseAt:1,pin:'',layouts:['singola','griglia','strisce'],titleColor:'#8ec5ea',homeBtn:'#f0c869',homeImage:'stock:sfondi/villaggio',chroma:true}));
+(async()=>{const app=await _electron.launch({executablePath:T+'/u/build/NookBooth-linux-x64/NookBooth',args:['--no-sandbox'],env:{...process.env,NOOKBOOTH_DIR:D,NOOKBOOTH_TEST:'1',NOOKBOOTH_USERDATA:T+'/ud18',NOOKBOOTH_UPDATE_URL:'http://127.0.0.1:5998'}});
+let bad=0;const ok=(n,v)=>{console.log(v?'ok':'NO',n);if(!v)bad++};const cfg=()=>JSON.parse(fs.readFileSync(D+'/impostazioni.json'));
+const w=await app.firstWindow();w.setDefaultTimeout(15000);w.on('pageerror',e=>{bad++;console.log('ERR',e.message)});await w.waitForSelector('#camStatus.ok');const wait=n=>w.waitForTimeout(n||700);const P=n=>w.screenshot({path:`${T}/l/${n}.png`});
+await w.click('#tabs button:has-text("Schermate")');await wait();await w.click('.bar button:text-is("Scelta")');await wait(1500);ok('anteprima della scelta',await w.locator('#peek .cards button').count()===3);await P('o1');
+await w.click('#tabs button:has-text("Occasioni")');await wait(1500);ok('quella di ora è già salvata',cfg().occasions.length===1&&cfg().occasions[0].name==='Buon Natale');
+await w.locator('.pick.occ:has-text("Compleanno")').click();await wait(2500);let c=cfg();ok('compleanno attivo',c.eventName==='Buon Compleanno'&&c.decor==='palloncini'&&c.titleColor===''&&c.homeImage===''&&c.occasions.length===2);ok('macchina e rete non toccate',c.sharePort===8147&&c.countdown===1&&c.chroma===true);await P('o2');
+const go=async(n,home)=>{await w.click('#start');await wait(900);await P(n+'a');await w.click('#screen button:text-is("Foto")');await wait(2500);await P(n+'b');const st=await w.evaluate(()=>[getComputedStyle(document.querySelector('#screen h2')).fontFamily,document.querySelector('#guest').className]);await w.click('#exit');await wait(1200);return st};
+const st=await go('o3');ok('scelta con lo stile dell\'iniziale',/Fredoka/.test(st[0])&&/shape-tondi/.test(st[1]));
+await w.locator('.pick.occ:has-text("Compleanno")').last().click();await wait(2000);ok('secondo compleanno separato',cfg().eventName==='Buon Compleanno 2'&&cfg().occasions.length===3);
+await w.locator('.pick.occ:has-text("Buon Natale")').first().click();await wait(2000);c=cfg();ok('natale torna com\'era',c.eventName==='Buon Natale'&&c.titleColor==='#8ec5ea'&&c.homeBtn==='#f0c869'&&c.homeImage==='stock:sfondi/villaggio'&&c.layouts.length===3);
+await go('o4');
+const m=w.locator('.model:has(.pick:has-text("Compleanno 2")) .btn');await m.click();await m.click();await wait(1500);ok('eliminata con due tocchi',cfg().occasions.length===2);
+for(const [n,k] of [['Matrimonio','o5'],['Halloween','o6'],['Laurea','o7'],['San Valentino','o8']]){await w.locator('.pick.occ:has-text("'+n+'")').last().click();await wait(1800);await go(k)}
+console.log(bad?'FAIL '+bad:'TUTTO OK');process.exit(bad?1:0)})().catch(e=>{console.log('FAIL',e.message.slice(0,500));process.exit(1)})

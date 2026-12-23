@@ -12,6 +12,12 @@ export const THEMES = {
   capodanno: T('Capodanno', '#17132f', '#fff1cf', '#f0bf4a', '#ef6f8f', 'Berkshire', 'fuochi', 4),
   inverno: T('Inverno', '#dfeaf1', '#17364d', '#3f7fa6', '#7fb0cc', 'Playfair', 'fiocchi', 0),
   festa: T('Festa', '#ffcf33', '#2b1a52', '#e8476a', '#2f9e8f', 'Bricolage', 'coriandoli', 8, true),
+  compleanno: T('Compleanno', '#3b2a7a', '#ffffff', '#ff6f91', '#2ec4b6', 'Fredoka', 'palloncini', 8, true),
+  matrimonio: T('Matrimonio', '#f6f1ea', '#4d4338', '#c98f86', '#7d9a7c', 'GreatVibes', 'fiori', 0),
+  halloween: T('Halloween', '#2b1440', '#fff0dc', '#ff8a1f', '#7b4bb0', 'Marker', 'halloween', 6),
+  laurea: T('Laurea', '#7a1420', '#fff6e0', '#e6b84c', '#2c2c2c', 'Cinzel', 'stelle', 4),
+  battesimo: T('Battesimo', '#dcebf5', '#2f4d66', '#7fb0d6', '#9dbb9a', 'Dancing', 'fiori', 0, true),
+  amore: T('Amore', '#b3203f', '#fff3f0', '#ff9db0', '#6d0f26', 'Sacramento', 'cuori', 6, true),
   notte: T('Notte', '#0b1730', '#ffffff', '#3cc199', '#3cc199', 'Bricolage', 'nessuna', 0),
   chiaro: T('Bianco', '#ffffff', '#1c1c1c', '#8a8a8a', '#8a8a8a', 'Playfair', 'nessuna', 0),
 };

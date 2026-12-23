@@ -1,7 +1,8 @@
 // Decorazioni disegnate dal programma: seguono i colori scelti e si adattano a ogni formato.
 export const DECOR = {
   ghirlanda: 'Ghirlanda con palline', maglione: 'Maglione di Natale', bosco: 'Bosco innevato', luci: 'Fili di luci',
-  fuochi: 'Fuochi d\'artificio', fiocchi: 'Fiocchi di neve', coriandoli: 'Coriandoli', nessuna: 'Nessuna',
+  fuochi: 'Fuochi d\'artificio', fiocchi: 'Fiocchi di neve', coriandoli: 'Coriandoli',
+  palloncini: 'Palloncini', cuori: 'Cuori', fiori: 'Fiori e foglie', stelle: 'Stelle dorate', halloween: 'Halloween', nessuna: 'Nessuna',
 };
 
 export function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
@@ -126,6 +127,100 @@ function woods(g, W, H, y, u, c, size) {
   }
 }
 
+// ---------- altre occasioni ----------
+function heart(g, x, y, s, a = 0) {
+  g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, s * 0.9);
+  g.bezierCurveTo(-s * 1.35, -s * 0.05, -s * 0.75, -s * 1.05, 0, -s * 0.35); g.bezierCurveTo(s * 0.75, -s * 1.05, s * 1.35, -s * 0.05, 0, s * 0.9); g.fill(); g.restore();
+}
+function star(g, x, y, r, a = 0) {
+  g.beginPath(); for (let i = 0; i < 10; i++) { const t = a + (i * Math.PI) / 5 - Math.PI / 2, k = i % 2 ? r * 0.45 : r; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(t) * k, y + Math.sin(t) * k); } g.closePath(); g.fill();
+}
+const shine = (g, x, y, r, col) => { const s = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r * 1.15); s.addColorStop(0, mix(col, '#ffffff', 0.7)); s.addColorStop(0.35, mix(col, '#ffffff', 0.1)); s.addColorStop(1, mix(col, '#000000', 0.25)); return s; };
+function balloon(g, x, y, r, col, tx, ty) {
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = r * 0.045; g.beginPath(); g.moveTo(x, y + r * 1.25); g.quadraticCurveTo(x + (tx - x) * 0.1, (y + ty) / 2, tx, ty); g.stroke();
+  g.fillStyle = shine(g, x, y, r * 1.2, col); g.beginPath(); g.ellipse(x, y, r, r * 1.18, 0, 0, TAU); g.fill();
+  g.beginPath(); g.moveTo(x - r * 0.13, y + r * 1.32); g.lineTo(x + r * 0.13, y + r * 1.32); g.lineTo(x, y + r * 1.12); g.fill();
+}
+// Mazzo di palloncini in un angolo; dir = 1 a sinistra, -1 a destra
+function balloons(g, x, y, dir, u, c, down) {
+  const k = [c.accent, c.deco, c.ink, mix(c.accent, c.deco, 0.5)], l = [[30, 250, 50], [118, 205, 44], [62, 142, 47], [8, 90, 42], [140, 92, 36]];
+  l.forEach(([a, b, r], i) => balloon(g, x + dir * a * u, down ? y - b * u : y + (b - 60) * u, r * u, k[i % 4], x + dir * 50 * u, down ? y + 30 * u : y + 330 * u));
+}
+function bunting(g, W, u, c) {
+  const n = Math.max(2, Math.round(W / (560 * u))), w = W / n, k = [c.accent, c.deco, c.ink]; let j = 0;
+  for (let i = 0; i < n; i++) {
+    const p = line(i * w, 4 * u, (i + 1) * w, 4 * u, 44 * u, w / 9);
+    for (let t = 0; t < p.length - 1; t++) { const [a, b] = p[t], [d, e] = p[t + 1], h = 62 * u; g.fillStyle = k[j++ % 3]; g.beginPath(); g.moveTo(a + 3 * u, b); g.lineTo(d - 3 * u, e); g.lineTo((a + d) / 2, (b + e) / 2 + h); g.fill(); }
+    g.strokeStyle = mix(c.ink, c.bg, 0.3); g.lineWidth = 4 * u; g.beginPath(); p.forEach(([x, y], q) => (q ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+  }
+}
+function flower(g, x, y, r, col, core) {
+  for (const [n, k, t] of [[7, 1, 0], [6, 0.68, 0.28]]) for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + t * 2; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = mix(col, i % 2 ? '#ffffff' : '#000000', i % 2 ? 0.18 + t : 0.05);
+    g.beginPath(); g.ellipse(r * 0.55 * k, 0, r * 0.52 * k, r * 0.36 * k, 0, 0, TAU); g.fill(); g.restore();
+  }
+  g.fillStyle = core; dot(g, x, y, r * 0.2);
+}
+function leafy(g, x, y, a, l, u, col) {
+  g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = mix(col, '#000000', 0.25); g.lineWidth = 3 * u; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l / 2, -l * 0.08, l, 0); g.stroke();
+  for (let i = 1; i <= 7; i++) for (const s of [-1, 1]) { const t = i / 7; g.save(); g.translate(l * t, -l * 0.16 * t * (1 - t)); g.rotate(s * 0.75); g.fillStyle = mix(col, s > 0 ? '#ffffff' : '#000000', 0.14); const z = l * 0.15 * (1.15 - t * 0.55); g.beginPath(); g.ellipse(z, 0, z, z * 0.42, 0, 0, TAU); g.fill(); g.restore(); }
+  g.restore();
+}
+// Composizione d'angolo: sx e sy dicono da che parte si apre
+function posy(g, x, y, sx, sy, u, c) {
+  g.save(); g.translate(x, y); g.scale(sx, sy);
+  for (const [a, l] of [[0.06, 290], [0.36, 215], [0.8, 190], [1.22, 215], [1.5, 270]]) leafy(g, 0, 0, a, l * u, u, c.deco);
+  const w = mix(c.accent, '#ffffff', 0.55);
+  for (const [a, b, r, k] of [[128, 26, 34, w], [30, 122, 32, w], [98, 92, 27, c.accent], [48, 46, 54, c.accent], [186, 20, 20, c.accent], [20, 184, 19, c.accent]]) flower(g, a * u, b * u, r * u, k, '#e9c46a');
+  g.restore();
+}
+function hearts(g, W, H, u, c, sides) {
+  const q = rng(21), k = [c.accent, c.deco, c.ink];
+  for (let i = 0; i < 34; i++) { const t = q(), left = i % 2, x = left ? t * t * W * sides : W - t * t * W * sides, y = q() * H, s = (10 + q() * 30) * u; g.globalAlpha = 0.75 + q() * 0.25; g.fillStyle = k[i % 3]; heart(g, x, y, s, q() - 0.5); }
+  g.globalAlpha = 1;
+  for (const [x, y, s, a, j] of [[0.03, 0.06, 74, -0.3, 0], [0.09, 0.12, 40, 0.25, 1], [0.97, 0.07, 80, 0.3, 1], [0.905, 0.05, 42, -0.2, 0], [0.025, 0.95, 66, 0.2, 1], [0.975, 0.94, 70, -0.25, 0]]) { g.fillStyle = shine(g, x * W, y * H, s * u, k[j]); heart(g, x * W, y * H, s * u, a); }
+}
+function stars(g, W, H, u, c, full) {
+  const n = Math.max(3, Math.round(W / (150 * u))), q = rng(4);
+  for (let i = 0; i <= n; i++) { // stelle appese
+    const x = (i / n) * W, l = (40 + q() * 105) * u, r = (15 + q() * 17) * u; g.strokeStyle = mix(c.accent, c.bg, 0.35); g.lineWidth = 2.4 * u; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, l); g.stroke();
+    g.fillStyle = shine(g, x, l + r, r, i % 3 === 1 ? c.ink : c.accent); star(g, x, l + r, r, q() * 0.4 - 0.2);
+  }
+  if (full) for (const [x, y, r] of [[0.03, 0.93, 46], [0.09, 0.97, 24], [0.97, 0.92, 50], [0.91, 0.97, 26], [0.02, 0.8, 20], [0.985, 0.78, 20]]) { g.fillStyle = shine(g, x * W, y * H, r * u, c.accent); star(g, x * W, y * H, r * u, x); }
+}
+function bat(g, x, y, s, col) {
+  g.fillStyle = col; g.beginPath(); g.moveTo(x, y - s * 0.12);
+  for (const d of [1, -1]) {
+    g.moveTo(x, y - s * 0.1); g.lineTo(x + d * s * 0.08, y - s * 0.3); g.lineTo(x + d * s * 0.16, y - s * 0.12); g.quadraticCurveTo(x + d * s * 0.5, y - s * 0.5, x + d * s, y - s * 0.32);
+    g.quadraticCurveTo(x + d * s * 0.82, y - s * 0.08, x + d * s * 0.8, y + s * 0.14); g.quadraticCurveTo(x + d * s * 0.62, y - s * 0.02, x + d * s * 0.46, y + s * 0.18); g.quadraticCurveTo(x + d * s * 0.28, y + s * 0.02, x, y + s * 0.36); g.closePath();
+  }
+  g.fill();
+}
+function web(g, x, y, sx, sy, R, col) {
+  g.save(); g.translate(x, y); g.scale(sx, sy); g.strokeStyle = col; g.globalAlpha = 0.8; g.lineWidth = R * 0.009; g.beginPath(); const n = 6;
+  for (let i = 0; i <= n; i++) { const a = (i / n) * (Math.PI / 2); g.moveTo(0, 0); g.lineTo(Math.cos(a) * R, Math.sin(a) * R); }
+  for (let k = 1; k < 6; k++) for (let i = 0; i < n; i++) { const r = (R * k) / 5.6, a = (i / n) * (Math.PI / 2), b = ((i + 1) / n) * (Math.PI / 2), m = (a + b) / 2; g.moveTo(Math.cos(a) * r, Math.sin(a) * r); g.quadraticCurveTo(Math.cos(m) * r * 0.86, Math.sin(m) * r * 0.86, Math.cos(b) * r, Math.sin(b) * r); }
+  g.stroke(); g.restore();
+}
+function pumpkin(g, x, y, r, col) {
+  g.fillStyle = '#4b7a35'; g.fillRect(x - r * 0.09, y - r * 1.05, r * 0.2, r * 0.4);
+  for (const [d, w] of [[-0.62, 0.42], [0.62, 0.42], [-0.32, 0.46], [0.32, 0.46], [0, 0.44]]) { g.fillStyle = shine(g, x + d * r, y, r * 0.95, col); g.beginPath(); g.ellipse(x + d * r, y, r * w, r * 0.78, 0, 0, TAU); g.fill(); }
+  g.fillStyle = '#2a1206'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x + s * r * 0.2, y - r * 0.08); g.lineTo(x + s * r * 0.58, y - r * 0.12); g.lineTo(x + s * r * 0.42, y - r * 0.42); g.fill(); }
+  g.beginPath(); g.moveTo(x - r * 0.62, y + r * 0.12); g.lineTo(x - r * 0.36, y + r * 0.22); g.lineTo(x - r * 0.24, y + r * 0.1); g.lineTo(x, y + r * 0.26); g.lineTo(x + r * 0.24, y + r * 0.1); g.lineTo(x + r * 0.36, y + r * 0.22); g.lineTo(x + r * 0.62, y + r * 0.12); g.quadraticCurveTo(x, y + r * 0.86, x - r * 0.62, y + r * 0.12); g.fill();
+}
+function others(g, W, H, u, c, bottom) {
+  const d = c.decor;
+  if (d === 'palloncini') { bunting(g, W, u, c); if (bottom) { balloons(g, 8 * u, H, 1, u, c, true); balloons(g, W - 8 * u, H, -1, u, c, true); } }
+  if (d === 'cuori') hearts(g, W, H, u, c, 0.13);
+  if (d === 'fiori') { posy(g, 0, 0, 1, 1, u, c); posy(g, W, 0, -1, 1, u, c); if (bottom) { posy(g, 0, H, 1, -1, u, c); posy(g, W, H, -1, -1, u, c); } }
+  if (d === 'stelle') stars(g, W, H, u, c, bottom);
+  if (d === 'halloween') {
+    web(g, 0, 0, 1, 1, 250 * u, c.ink); web(g, W, 0, -1, 1, 210 * u, c.ink);
+    const k = mix(c.bg, '#000000', 0.55); for (const [x, y, s] of [[0.2, 0.07, 62], [0.31, 0.045, 36], [0.74, 0.06, 54], [0.83, 0.12, 34], [0.045, 0.36, 32], [0.965, 0.33, 38]]) bat(g, x * W, y * H + 20 * u, s * u, k);
+    if (bottom) { pumpkin(g, 70 * u, H - 58 * u, 72 * u, c.accent); pumpkin(g, 172 * u, H - 38 * u, 46 * u, c.accent); pumpkin(g, W - 74 * u, H - 58 * u, 74 * u, c.accent); }
+  }
+}
+
 // ---------- maglia ----------
 const DEER = ['.#..#........', '#.#.#.#......', '.####.#......', '...###.......', '..####.......', '######.......', '####.######.#', '..##########.', '..##########.', '...#########.', '...##....##..', '...#.#...#.#.', '...#.#...#.#.'];
 const TREE = ['....#....', '...###...', '....#....', '...###...', '..#####..', '...###...', '..#####..', '.#######.', '....#....', '....#....'];
@@ -168,7 +263,7 @@ export const onSnow = (c, box, H) => c.decor === 'bosco' && low(box, H);
 export function back(g, W, H, c, box) {
   const u = unit(W, H), d = c.decor, area = (W * H) / (u * u);
   g.save();
-  if (d === 'ghirlanda' || d === 'bosco' || d === 'luci' || d === 'fuochi') {
+  if (d === 'ghirlanda' || d === 'bosco' || d === 'luci' || d === 'fuochi' || d === 'halloween' || d === 'stelle' || d === 'palloncini') {
     const s = g.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, Math.hypot(W, H) * 0.6);
     s.addColorStop(0, mix(c.bg, '#ffffff', 0.1)); s.addColorStop(1, mix(c.bg, '#000000', 0.22)); g.fillStyle = s; g.fillRect(0, 0, W, H);
   }
@@ -179,6 +274,9 @@ export function back(g, W, H, c, box) {
     const cols = [c.accent, c.ink, c.deco];
     scatter(g, W, H, u, area / (d === 'fuochi' ? 14000 : 6500), box, (x, y, s, q) => { g.save(); g.globalAlpha = d === 'fuochi' ? 0.55 : 0.95; g.translate(x, y); g.rotate(q() * 6); g.fillStyle = cols[(q() * 3) | 0]; if (q() > 0.7) dot(g, 0, 0, s / 3.4); else g.fillRect(-s / 2, -s / 5, s, s / 2.5); g.restore(); });
   }
+  if (d === 'palloncini') { const k = [c.accent, c.ink, c.deco]; scatter(g, W, H, u, area / 11000, box, (x, y, s, q) => { g.globalAlpha = 0.55; g.fillStyle = k[(q() * 3) | 0]; dot(g, x, y, s / 4); }); }
+  if (d === 'cuori') scatter(g, W, H, u, area / 16000, box, (x, y, s, q) => { g.globalAlpha = 0.18 + q() * 0.25; g.fillStyle = c.accent; heart(g, x, y, s * 0.7, q() - 0.5); });
+  if (d === 'stelle' || d === 'halloween') { g.fillStyle = d === 'stelle' ? c.accent : c.ink; scatter(g, W, H, u, area / 13000, box, (x, y, s, q) => { g.globalAlpha = 0.2 + q() * 0.4; if (d === 'stelle' && s > 17 * u) star(g, x, y, s * 0.5, q()); else dot(g, x, y, s / 7); }); }
   if (d === 'maglione') {
     const s = 13 * u, plain = (r) => { const y = r * s * 0.9; return box && y > box.y - s * 1.5 && y < box.y + box.h; };
     knit(g, W, 0, H, s, c, (r, n) => (r > n - 6 ? EDGE[n - 2 - r] || null : plain(r) ? null : FULL[r % FULL.length]));
@@ -201,6 +299,7 @@ export function front(g, W, H, c, box, full) {
     burst(g, W * 0.07, 110 * u, 170 * u, c.accent, c.ink); burst(g, W * 0.94, 90 * u, 210 * u, c.deco, c.ink);
     burst(g, W * 0.035, H - 70 * u, 110 * u, c.deco, c.ink); burst(g, W * 0.965, H - 80 * u, 130 * u, c.accent, c.ink);
   }
+  others(g, W, H, u * 0.85, c, low(box, H) || !box);
   if (d === 'fiocchi' && full) { g.fillStyle = g.strokeStyle = '#fff'; const n = rng(31); for (let i = 0; i < 40; i++) { const x = n() * W, y = n() * H, e = Math.min(x, W - x) / W; if (e < 0.16 || y < H * 0.1) { g.globalAlpha = 0.85; flake(g, x, y, (12 + n() * 22) * u); } } }
   if (d === 'coriandoli' && full) { const n = rng(31), k = [c.accent, c.ink, c.deco, c.bg]; for (let i = 0; i < 90; i++) { const x = n() * W, y = n() * n() * H * 0.4; g.save(); g.translate(x, y); g.rotate(n() * 6); g.fillStyle = k[i % 4]; g.fillRect(-9 * u, -4 * u, 18 * u, 8 * u); g.restore(); } }
   if (d === 'maglione' && full && box) knit(g, W, box.y - 16 * u, H, 13 * u, c, (r) => EDGE[r - 1] || null);
@@ -217,6 +316,7 @@ export function scene(g, W, H, c, home) {
   if (d === 'ghirlanda') { garland(g, W, u, c); const q = rng(5); sprig(g, -4 * u, H + 6 * u, 1, u * 1.4, c, q); sprig(g, W + 4 * u, H + 6 * u, -1, u * 1.4, c, q); }
   if (d === 'luci') lights(g, W, u, c);
   if (d === 'bosco') { woods(g, W, H, H - 40 * u, u, c, 330); mound(g, W, H, H - 40 * u, u, c.ink); }
+  others(g, W, H, u, c, true);
   if (d === 'fuochi') {
     const e = home ? 0.09 : 0.03; // sulle altre schermate resta spazio per foto e QR
     burst(g, W * e, H * 0.17, 170 * u, c.accent, c.ink); burst(g, W * (1 - e), H * 0.12, 200 * u, c.deco, c.ink); burst(g, W * 0.03, H * 0.9, 120 * u, c.deco, c.ink); burst(g, W * 0.98, H * 0.92, 140 * u, c.accent, c.ink);

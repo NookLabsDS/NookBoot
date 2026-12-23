@@ -1,6 +1,7 @@
 import { STOCK, stockUrl, stockItem, formOf } from './stock.js';
 import { PHRASES, COUNT, SHOT, MUSIC, tickSound, shotSound, music, VOICES, italians, recorded, phrase, say, hush } from './sounds.js';
 import { arrange, holes, THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, frame, scene, family, fonts, backdrops, backdrop, Chroma } from './render.js';
+import { LOOK, READYMADE, snapshot } from './occasioni.js';
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -100,7 +101,7 @@ const guest = $('#guest'), screen = $('#screen'), count = $('#count');
 let run = 0, idle, lastAct = 0, keyStart = null;
 const STOP = Symbol('stop');
 const check = (id) => { if (id !== run) throw STOP; };
-function show(mode, ...kids) { decorate(mode); homeStyle(mode); guest.className = mode === 'home' ? homeClass() : mode; stage.className = (C.mirror ? 'mirror ' : '') + (mode === 'shooting' ? 'fit' : ''); screen.replaceChildren(...kids.filter(Boolean)); clearTimeout(idle); keyStart = null; }
+function show(mode, ...kids) { decorate(mode); homeStyle(mode); guest.className = mode === 'home' ? homeClass() : `${mode} shape-${C.homeShape}`; stage.className = (C.mirror ? 'mirror ' : '') + (mode === 'shooting' ? 'fit' : ''); screen.replaceChildren(...kids.filter(Boolean)); clearTimeout(idle); keyStart = null; }
 const backHome = (s) => { clearTimeout(idle); idle = setTimeout(home, s * 1000); };
 const press = (b, fn) => { b.onpointerdown = (e) => { if (e.button <= 0) fn(); }; b.onclick = (e) => { if (!e.detail) fn(); }; return b; }; // risponde appena si tocca, anche se il dito scivola
 // Se la schermata cambia mentre il dito è ancora giù, il resto del tocco non deve finire su ciò che appare sotto.
@@ -133,39 +134,38 @@ function applyTheme() {
   const s = document.documentElement.style;
   s.setProperty('--bg', C.bg); s.setProperty('--ink', C.ink); s.setProperty('--accent', C.accent);
   s.setProperty('--title', family(C)); s.setProperty('--ts', C.titleSize / 100);
-  document.body.dataset.decor = C.decor;
 }
 // Decorazioni delle schermate degli ospiti, disegnate una volta per tipo
 const deco = $('#deco');
 function decorate(mode) {
   const kind = mode === 'home' ? 'home' : mode === 'solid' ? 'solid' : '';
-  const photo = kind === 'solid' && C.background, L = kind === 'home' ? homeLook() : C;
+  const L = homeLook(), photo = kind === 'solid' && (C.homeImage || C.background);
   deco.hidden = !kind || (L.decor === 'nessuna' && !photo);
   if (deco.hidden) return;
-  const w = innerWidth, h = innerHeight, key = [kind, w, h, L.bg, L.ink, L.accent, L.deco, L.decor, C.background].join();
+  const w = innerWidth, h = innerHeight, key = [kind, w, h, L.bg, L.ink, L.accent, L.deco, L.decor, photo].join();
   if (deco.dataset.key === key) return;
   deco.dataset.key = key; deco.width = w; deco.height = h;
   const g = deco.getContext('2d');
   scene(g, w, h, L, kind === 'home');
-  if (photo) image(assetUrl(C.background, w, h)).then((im) => { // lo sfondo scelto, velato al centro dove stanno scritte e QR
+  if (photo) image(assetUrl(photo, w, h)).then((im) => { // lo sfondo scelto, velato al centro dove stanno scritte e QR
     if (!im || deco.dataset.key !== key) return;
     cover(g, im, { x: 0, y: 0, w, h });
     const v = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-    v.addColorStop(0, C.bg + 'e6'); v.addColorStop(0.7, C.bg + 'c8'); v.addColorStop(1, C.bg + '30');
-    g.save(); g.translate(w / 2, h / 2); g.scale(w * 0.62, h * 0.66); g.fillStyle = C.bg + '30'; g.fillRect(-1, -1, 2, 2); g.fillStyle = v; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
+    v.addColorStop(0, L.bg + 'e6'); v.addColorStop(0.7, L.bg + 'c8'); v.addColorStop(1, L.bg + '30');
+    g.save(); g.translate(w / 2, h / 2); g.scale(w * 0.62, h * 0.66); g.fillStyle = L.bg + '30'; g.fillRect(-1, -1, 2, 2); g.fillStyle = v; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
   });
 }
 addEventListener('resize', () => { if (inGuest) decorate(guest.className.split(' ')[0]); });
 
-// Aspetto della schermata iniziale: ciò che non è stato scelto segue il resto della grafica
+// Aspetto delle schermate degli ospiti: ciò che non è stato scelto segue il resto della grafica
 const homeLook = () => ({ ...C, bg: C.homeBg || C.bg, ink: C.homeInk || C.ink, font: C.homeFont || C.font, decor: C.homeDecor || C.decor });
 const homeClass = () => ['home', 'at-' + C.homePos, 'shape-' + C.homeShape, C.homeImage ? 'still' : '', C.homeShade < 35 ? 'bare' : ''].filter(Boolean).join(' ');
 const HOMEVARS = ['--bg', '--ink', '--title', '--ts', '--btn', '--btnink', '--bs', '--sh', '--himg'];
 function homeStyle(mode) {
   const s = guest.style;
-  if (mode !== 'home') { for (const v of HOMEVARS) s.removeProperty(v); return; }
   const L = homeLook();
-  const v = [L.bg, L.ink, family(L), C.homeTitleSize / 100 * (C.homeFont ? 1 : C.titleSize / 100), C.homeBtn || L.ink, C.homeBtnInk || L.bg, C.homeBtnSize / 100, C.homeShade + '%', C.homeImage ? `url("${new URL(assetUrl(C.homeImage, innerWidth, innerHeight), location.href)}")` : 'none'];
+  guest.dataset.decor = L.decor;
+  const v = [L.bg, L.ink, family(L), C.homeTitleSize / 100 * (C.homeFont ? 1 : C.titleSize / 100), C.homeBtn || L.ink, C.homeBtnInk || L.bg, mode === 'home' ? C.homeBtnSize / 100 : 1, C.homeShade + '%', C.homeImage ? `url("${new URL(assetUrl(C.homeImage, innerWidth, innerHeight), location.href)}")` : 'none'];
   HOMEVARS.forEach((k, i) => s.setProperty(k, v[i]));
 }
 const homeKids = (ms) => [
@@ -174,9 +174,20 @@ const homeKids = (ms) => [
   el('div', { className: 'big' }, ...ms.map((m) => btn(C.homeNames[m] || MODES[m], () => begin(m)))),
   C.gallery ? btn(C.galleryText || 'Guarda gli scatti della festa', gallery, 'link') : null];
 // Le impostazioni mostrano la schermata vera, rimpicciolita
-function peekHome() {
+let peekWhat = 'iniziale', peekRun = 0;
+async function peekHome() {
   if (!peek) return;
-  applyTheme(); show('home', ...homeKids(Object.keys(MODES).filter((m) => C.modes[m])));
+  const n = ++peekRun; applyTheme();
+  if (peekWhat === 'scelta') {
+    const items = []; for (const k of C.layouts.slice(0, 5)) { const l = layoutsOf(C)[k]; if (l) items.push(el('button', {}, thumb((await compose(k, [thumbShot], C)).share, 420), l.label)); }
+    if (!peek || n !== peekRun) return;
+    return show('solid', el('h2', { textContent: 'Scegli il formato' }), el('div', { className: 'cards' + (items.length > 3 ? ' many' : '') }, ...items), btn('Annulla', () => {}, 'link'));
+  }
+  if (peekWhat === 'fine') {
+    const o = (await compose(C.layouts[0], [sample], C)).share; if (!peek || n !== peekRun) return;
+    return show('solid', el('div', { className: 'review' }, el('div', { className: 'out' }, o), el('div', { className: 'side' }, el('h2', { textContent: C.qrText }), el('div', { className: 'big' }, btn('Stampa'), btn('Fine', null, 'sec')))));
+  }
+  show('home', ...homeKids(Object.keys(MODES).filter((m) => C.modes[m])));
 }
 function peekStart(box) {
   const inner = el('div', { className: 'peekin', inert: true }), fitBox = () => { inner.style.transform = `scale(${box.clientWidth / innerWidth})`; };
@@ -235,7 +246,7 @@ async function begin(mode) {
 function thumb(src, w) { const [a, b] = [src.naturalWidth || src.width, src.naturalHeight || src.height]; const c = canvas(w, (w * b) / a); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c; }
 
 // La frase si dice e si scrive qualche secondo prima dello scatto, così c'è il tempo di mettersi in posa
-async function countdown(n, id, words = phrase(C.cheeseText), start = '') {
+async function countdown(n, id, words = phrase(C.cheeseText, C), start = '') {
   count.hidden = false; count.className = '';
   const at = Math.min(n, C.cheeseAt), word = el('div', { className: 'say' });
   if (start && n - at >= 2) say(C, start);
@@ -646,7 +657,49 @@ const themePics = {}, thumbShot = canvas(600, 400);
 { const g = thumbShot.getContext('2d'); g.fillStyle = '#cfd6da'; g.fillRect(0, 0, 600, 400); }
 
 const HOMEKEYS = ['homeTitle', 'homeTitleOn', 'homeFont', 'homeTitleSize', 'homeBg', 'homeInk', 'homeBtn', 'homeBtnInk', 'homeBtnSize', 'homeShape', 'homeDecor', 'homeImage', 'homeShade', 'homePos', 'homeLogo', 'homeNames', 'galleryText', 'homeText'];
+// ============ occasioni ============
+// L'occasione in uso si salva da sola: passando a un'altra non si perde niente
+function keepOccasion() {
+  const l = structuredClone(C.occasions), now = l.find((o) => o.id === C.occasion);
+  if (now) now.look = snapshot(C); else { const id = 'o' + Date.now(); l.push({ id, name: C.eventName || 'Evento', look: snapshot(C) }); set('occasion', id); }
+  set('occasions', l);
+  return l;
+}
+async function useLook(look) {
+  const full = { ...snapshot(I.defaults), ...structuredClone(look) };
+  for (const k of LOOK) if (full[k] !== undefined) set(k, full[k]);
+  layoutShown = 0; applyTheme(); await flush(); await openTab(tab);
+}
+async function useOccasion(id) {
+  const o = keepOccasion().find((x) => x.id === id); if (!o) return;
+  set('occasion', id); await useLook(o.look); toast(`Ora è attiva: ${o.name}`);
+}
+async function newOccasion(name, look) {
+  const l = keepOccasion(), id = 'o' + Date.now() + 'n', used = new Set(l.map((o) => o.name));
+  let n = name; for (let i = 2; used.has(n); i++) n = `${name} ${i}`;
+  if (n !== name) look = { ...look, eventName: `${look.eventName || I.defaults.eventName} ${n.slice(name.length + 1)}` }; // ogni occasione ha la sua cartella di scatti
+  set('occasions', [...l, { id, name: n, look }]); set('occasion', id);
+  await useLook(look); toast(`Creata e attiva: ${n}`);
+}
+const lookPic = async (look) => { const c = { ...C, ...snapshot(I.defaults), ...look }; return thumb((await compose(LAYOUTS.singola, [thumbShot], c)).share, 300); };
+
 const TABS = {
+  occasioni: ['Occasioni', async () => {
+    const list = keepOccasion(), mine = el('div', { className: 'row' }), ready = el('div', { className: 'row' });
+    for (const o of list) {
+      const on = o.id === C.occasion;
+      const del = btn('Elimina', async () => { if (del.dataset.sure) { set('occasions', C.occasions.filter((x) => x.id !== o.id), { redraw: true }); return; } del.dataset.sure = 1; del.textContent = 'Tocca ancora'; setTimeout(() => { delete del.dataset.sure; del.textContent = 'Elimina'; }, 4000); }, 'btn');
+      mine.append(el('div', { className: 'model' }, el('button', { className: 'pick occ' + (on ? ' on' : ''), onclick: () => { if (!on) useOccasion(o.id); } }, await lookPic(o.look), o.name),
+        on ? btn('Duplica', () => newOccasion(o.name + ' copia', { ...snapshot(C), eventName: C.eventName + ' copia' }), 'btn') : del));
+    }
+    for (const [, t] of Object.entries(READYMADE)) ready.append(el('button', { className: 'pick occ', onclick: () => newOccasion(t.label, t.look()) }, await lookPic(t.look()), t.label));
+    const now = list.find((o) => o.id === C.occasion);
+    return [...head('Occasioni', 'Ogni occasione ha titolo, grafiche, schermate, suoni e cartella degli scatti suoi. Le modifiche si salvano da sole in quella attiva.'),
+      row('Le tue occasioni', mine, 'Tocca un\'occasione per usarla. Quella attiva ha il bordo verde.'),
+      row('Nome di quella attiva', el('input', { type: 'text', value: now.name, oninput: (e) => { const l = structuredClone(C.occasions); l.find((o) => o.id === C.occasion).name = e.target.value || 'Senza nome'; set('occasions', l); }, onchange: () => { if (tab === 'occasioni') openTab(tab); } })),
+      row('Titolo per gli ospiti', text('eventName'), 'Compare sulle schermate e sulle foto.'),
+      row('Creane una nuova', ready, 'Parte da un modello pronto, poi la cambi come vuoi nelle schede Schermate, Grafica e Suoni.')];
+  }],
   evento: ['Evento', async () => [...head('Evento', 'Ogni evento ha la sua cartella con foto, GIF, video e originali.'),
     row('Nome evento', text('eventName'), 'Compare sulla schermata iniziale e sulle stampe.'),
     row('Seconda riga', text('eventSub')), row('Scrivi la data', tick2('date')),
@@ -676,7 +729,8 @@ const TABS = {
     parts.push(row('Anteprima a specchio', tick2('mirror'), 'Solo sullo schermo: le foto restano dritte.'), row('Microfono per i video', select('micId', list('audioinput'))));
     return parts;
   }],
-  schermata: ['Schermata iniziale', async () => [...head('Schermata iniziale', 'La prima cosa che vedono gli ospiti. Cambia qui sotto: l\'anteprima si aggiorna subito.'),
+  schermata: ['Schermate', async () => [...head('Schermate', 'Quello che vedono gli ospiti. Colori, carattere, sfondo, decorazione e pulsanti valgono per tutte le schermate.'),
+    el('div', { className: 'row bar' }, ...[['iniziale', 'Iniziale'], ['scelta', 'Scelta'], ['fine', 'Foto pronta']].map(([k, t]) => btn(t, (e) => { peekWhat = k; e.currentTarget.parentNode.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); peekHome(); }, 'btn' + (peekWhat === k ? ' on' : '')))),
     el('div', { id: 'peek' }),
     row('Mostra il titolo', tick2('homeTitleOn')),
     row('Titolo', text('homeTitle', { ph: C.eventName }), 'Vuoto: usa il nome dell\'evento.'),
@@ -701,7 +755,7 @@ const TABS = {
       el('input', { type: 'text', value: C.homeNames[m] || '', placeholder: t, style: 'flex:1', oninput: (e) => set('homeNames', { ...C.homeNames, [m]: e.target.value }) })))),
     row('Mostra gli scatti agli ospiti', tick2('gallery')),
     row('Scritta per gli scatti', text('galleryText', { ph: 'Guarda gli scatti della festa' })),
-    row('Ricomincia', btn('Rimetti tutto come all\'inizio', async () => { for (const k of HOMEKEYS) set(k, I.homeDefaults[k]); await openTab(tab); }, 'btn'), 'Vale solo per questa schermata.')]],
+    row('Ricomincia', btn('Rimetti tutto come all\'inizio', async () => { for (const k of HOMEKEYS) set(k, I.defaults[k]); await openTab(tab); }, 'btn'), 'Vale per lo stile delle schermate, non per le foto.')]],
   grafica: ['Grafica', async () => {
     const lay = el('div', { className: 'row' });
     for (const [k, l] of Object.entries(layoutsOf(C))) lay.append(el('div', { className: 'model' }, el('button', { className: 'pick' + (C.layouts.includes(k) ? ' on' : ''), onclick: () => {
@@ -749,7 +803,7 @@ const TABS = {
   suoni: ['Suoni', async () => {
     const wins = italians(), own = C.cheeseText !== '*' && !PHRASES.includes(C.cheeseText);
     const hear = (fn) => btn('Ascolta', () => { if (!C.sounds) return toast('I suoni sono spenti'); fn(); }, 'btn');
-    const voice = (t) => { if (!C.voice) return toast('La voce è spenta'); if (!say(C, phrase(t))) toast('Questo PC non ha una voce: suona un campanello', 5000); };
+    const voice = (t) => { if (!C.voice) return toast('La voce è spenta'); if (!say(C, phrase(t, C))) toast('Questo PC non ha una voce: suona un campanello', 5000); };
     const pickPhrase = el('select', { onchange: (e) => set('cheeseText', e.target.value === '+' ? 'Un bel sorriso!' : e.target.value, { redraw: true }) },
       ...[...PHRASES.map((p) => [p, p]), ['*', 'Una a caso ogni volta'], ['+', 'Scrivo io la frase']].map(([a, b]) => el('option', { value: a, textContent: b })));
     pickPhrase.value = own ? '+' : C.cheeseText;
@@ -1048,7 +1102,7 @@ async function openTab(t) {
   const box = $('#peek'); if (box) peekStart(box);
   await previewBackdrop(); sheetSoon();
 }
-applyTheme();
+keepOccasion(); applyTheme();
 exitHint();
 await openTab('evento');
 await openSource();

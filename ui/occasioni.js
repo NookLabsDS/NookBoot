@@ -1,0 +1,23 @@
+// Occasioni: tutto ciò che cambia da una festa all'altra. Le impostazioni di macchina, stampante e rete restano fuori.
+import { STOCK } from './stock.js';
+import { THEMES } from './render.js';
+
+export const LOOK = ['eventName', 'eventSub', 'titleOn', 'subOn', 'date', 'custom', 'layouts', 'theme', 'bg', 'ink', 'accent', 'deco', 'titleColor', 'subColor', 'font', 'titleSize', 'decor', 'border', 'round',
+  'logo', 'background', 'overlayL', 'overlayP', 'homeText', 'qrText', 'thanksText', 'homeTitle', 'homeTitleOn', 'homeFont', 'homeTitleSize', 'homeBg', 'homeInk', 'homeBtn', 'homeBtnInk', 'homeBtnSize', 'homeShape',
+  'homeDecor', 'homeImage', 'homeShade', 'homePos', 'homeLogo', 'homeNames', 'galleryText', 'cheeseText', 'startText', 'readyText', 'countSound', 'shotSound', 'readyMusic', 'xmas', 'bdFixed', 'bdOff'];
+export const snapshot = (c) => structuredClone(Object.fromEntries(LOOK.filter((k) => c[k] !== undefined).map((k) => [k, c[k]])));
+
+const noXmas = ['scene', 'sfondi'].flatMap((k) => Object.keys(STOCK[k]).map((id) => `f:stock:${k}/${id}`)).concat('bosco');
+const T = (label, theme, o) => ({ label, look: () => { const { label: _, ...t } = THEMES[theme]; return { ...t, theme, eventName: label, eventSub: '', xmas: false, bdOff: noXmas, bdFixed: 'stelle', countSound: 'marimba', ...o }; } });
+export const READYMADE = {
+  natale: { label: 'Natale', look: () => ({}) },
+  compleanno: T('Compleanno', 'compleanno', { eventName: 'Buon Compleanno', cheeseText: 'Fate una faccia buffa!', readyMusic: 'compleanno', homeShape: 'tondi', bdFixed: 'luci' }),
+  matrimonio: T('Matrimonio', 'matrimonio', { eventName: 'Viva gli Sposi', cheeseText: 'Mandate un bacio!', readyMusic: 'nozze', countSound: 'campanelli', homeShape: 'tondi', bdFixed: 'mare' }),
+  capodanno: T('Capodanno', 'capodanno', { eventName: 'Buon Anno', cheeseText: 'Tutti insieme: auguri!', readyMusic: 'fanfara', countSound: 'timpani' }),
+  halloween: T('Halloween', 'halloween', { cheeseText: 'Fate una faccia buffa!', readyMusic: 'brivido', countSound: 'legno', homeText: 'Scegli, se hai coraggio' }),
+  laurea: T('Laurea', 'laurea', { eventName: 'Congratulazioni', readyMusic: 'fanfara', countSound: 'timpani' }),
+  battesimo: T('Battesimo', 'battesimo', { eventName: 'Il mio Battesimo', readyMusic: 'magia', countSound: 'campanelli', homeShape: 'tondi', bdFixed: 'mare' }),
+  amore: T('San Valentino', 'amore', { cheeseText: 'Mandate un bacio!', readyMusic: 'magia', countSound: 'campanelli', homeShape: 'tondi', bdFixed: 'mare' }),
+  festa: T('Festa', 'festa', { eventName: 'Che Festa!', cheeseText: '*', readyMusic: 'festa', bdFixed: 'luci' }),
+  semplice: T('Semplice', 'chiaro', { eventName: 'Il tuo evento', readyMusic: 'magia', homeShape: 'dritti' }),
+};

@@ -112,12 +112,12 @@ body.osk #toast{bottom:auto;top:20px}
 #guest.home.still{background:var(--himg) center/cover}.home.still #stage{visibility:hidden}
 .home.bare h1,.home.bare p,.home.bare .link{text-shadow:0 .2vh 1.4vh rgba(0,0,0,.75)}
 .home.at-centro #screen{justify-content:center}.home.at-alto #screen{justify-content:flex-start;padding-top:14vh}
-.home .big button{background:var(--btn);color:var(--btnink);font-size:calc(clamp(20px,3.1vh,38px)*var(--bs));padding:calc(2.6vh*var(--bs)) calc(4.4vh*var(--bs));min-width:calc(19vh*var(--bs))}
-.home.shape-tondi .big button{border-radius:20vh}.home.shape-dritti .big button{border-radius:0}
+
 .hlogo{max-height:22vh;max-width:50vw;object-fit:contain}
+#panel .bar .btn.on{background:var(--mint);color:#06251b}
 #peek{position:sticky;top:0;z-index:5;width:min(100%,560px);margin:0 0 18px;overflow:hidden;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
 body.osk #peek{width:250px;margin-left:auto}
-@media (max-height:800px){nav{padding-top:16px;padding-bottom:12px}#tabs button{padding-top:8px;padding-bottom:8px}#update,#quit{white-space:nowrap}}
+@media (max-height:800px){nav{padding-top:16px;padding-bottom:12px}nav{gap:7px}#tabs button{padding-top:4px;padding-bottom:4px;min-height:38px}#update,#quit{white-space:nowrap}}
 .peekin{position:absolute;left:0;top:0;width:100vw;height:100vh;transform-origin:0 0}
 .solid #shade{background:var(--bg)}
 #deco{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -125,10 +125,13 @@ body.osk #peek{width:250px;margin-left:auto}
 .home #screen{justify-content:flex-end}
 .shooting #screen{pointer-events:none;justify-content:flex-end}
 #screen h1{font:700 calc(clamp(38px,9vh,120px)*var(--ts,1))/1.2 var(--title),sans-serif;margin:0;text-wrap:balance}
-#screen h2{font-size:clamp(28px,5vh,60px);line-height:1.15;margin:0;font-weight:700}
+#screen h2{font:700 clamp(30px,6.2vh,76px)/1.2 var(--title),sans-serif;margin:0;text-wrap:balance}
 #screen p{font-size:clamp(18px,2.7vh,30px);margin:0;max-width:40ch}
 .big{display:flex;flex-wrap:wrap;justify-content:center;gap:2vh}
-.big button{background:var(--ink);color:var(--bg);font-weight:700;font-size:clamp(20px,3.1vh,38px);padding:2.6vh 4.4vh;border-radius:1.8vh;min-width:19vh}
+.big button{background:var(--btn);color:var(--btnink);font-size:calc(clamp(20px,3.1vh,38px)*var(--bs));padding:calc(2.6vh*var(--bs)) calc(4.4vh*var(--bs));min-width:calc(19vh*var(--bs));font-weight:700;border-radius:1.8vh}
+.shape-tondi .big button{border-radius:20vh}.shape-dritti .big button{border-radius:0}
+.shape-tondi .cards canvas,.shape-tondi .cards img{border-radius:1.4vh}
+.pick.occ{width:190px}.pick.occ canvas{height:112px}
 .big button:active{transform:scale(.97)}
 .big button.sec{background:none;color:var(--ink);box-shadow:inset 0 0 0 .35vh var(--ink)}
 .big button:disabled{opacity:.45}
@@ -145,7 +148,7 @@ body.osk #peek{width:250px;margin-left:auto}
 .side{display:flex;flex-direction:column;gap:2.6vh;align-items:center;min-width:0}
 .filters{display:flex;flex-wrap:wrap;gap:1vh;justify-content:center}
 .filters button{background:none;color:inherit;box-shadow:inset 0 0 0 .25vh var(--ink);border-radius:9vh;padding:1.1vh 2.2vh;font-size:clamp(16px,2.1vh,24px)}
-.filters button.on{background:var(--ink);color:var(--bg)}
+.filters button.on{background:var(--btn);color:var(--btnink)}
 .qrs{display:flex;gap:2.4vh;justify-content:center}
 .qrs div{font-size:clamp(15px,2vh,22px)}
 .qrs img{display:block;width:min(34vh,17vw);border-radius:1vh;margin:0 auto .8vh}
@@ -166,7 +169,7 @@ body.osk #peek{width:250px;margin-left:auto}
 .pad button,.hold{touch-action:none}.hold{padding:1vh 4vh}
 .pad{display:grid;grid-template-columns:repeat(3,11vh);gap:1.4vh}.pad button{height:10vh;min-width:0;padding:0}
 @media (orientation:portrait){.review{grid-template-columns:1fr;grid-template-rows:minmax(0,1.2fr) auto;gap:2vh}.review .out{height:52vh}.review .out>*{max-height:52vh}.cards canvas,.cards img{height:22vh}#count{font-size:34vh}}
-[data-decor=bosco] .home #screen,[data-decor=bosco] .solid #screen{padding-bottom:9vh}
+[data-decor=bosco].home #screen,[data-decor=bosco].solid #screen{padding-bottom:9vh}
 @media (prefers-reduced-motion:reduce){#flash.on{animation:none}}
 
 .fonts .pick{width:300px;height:112px;display:grid;align-content:center;gap:4px;font-size:15px}.fonts b{font-size:36px;font-weight:700;line-height:56px;white-space:nowrap;overflow:hidden}.fontbtn{font-size:26px!important;min-width:240px;font-weight:700;line-height:1.2}
