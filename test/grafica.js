@@ -16,8 +16,8 @@ for(const [t,v] of [['Colore sfondo','#204080'],['Colore scritte','#ffee00'],['C
 await cambia('bordo',()=>row('Bordo delle foto').locator('input').fill('20'));await cambia('angoli',()=>row('Angoli tondi').locator('input').check());
 await row('Frase iniziale').locator('input').fill('Ciao!');await w.waitForTimeout(600);
 let c=cfg();ok('salvato',c.eventName==='Auguri a tutti'&&c.bg==='#204080'&&c.homeText==='Ciao!'&&c.border===20&&c.round===true);
-ok('QR al posto della stampa',c.look===1&&c.printOn===false&&c.reviewSeconds===60);
-await w.click('#tabs button:has-text("Stampa")');await row('Permetti la stampa').locator('input').check();await w.waitForTimeout(600);ok('la stampa si riaccende',cfg().printOn===true);
+ok('stampa insieme al QR',c.look===2&&c.printOn===true&&c.shareOn===true&&c.reviewSeconds===60);
+await w.click('#tabs button:has-text("Stampa")');await row('Permetti la stampa').locator('input').uncheck();await w.waitForTimeout(600);ok('la stampa si spegne',cfg().printOn===false);
 await w.click('#start');await w.waitForTimeout(400);ok('frase iniziale',(await w.textContent('#screen')).includes('Ciao!'));
-await w.evaluate(()=>location.reload());await w.waitForTimeout(1500);ok('resta accesa',await w.evaluate(async()=>true)&&cfg().printOn===true);
+await w.evaluate(()=>location.reload());await w.waitForTimeout(1500);ok('resta spenta',await w.evaluate(async()=>true)&&cfg().printOn===false);
 console.log(bad?'FAIL '+bad:'TUTTO OK');process.exit(bad?1:0)})().catch(e=>{console.log('FAIL',e.message.slice(0,300));process.exit(1)})

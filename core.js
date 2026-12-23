@@ -22,8 +22,8 @@ const DEFAULTS = {
   theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', deco: '#2f7a4f', font: 'Pacifico', titleSize: 100, decor: 'ghirlanda', border: 6, round: false,
   homeText: 'Scegli, sorridi e porta la foto sul telefono', qrText: 'Inquadra e scarica', thanksText: 'Grazie!',
   logo: '', background: '', overlayL: '', overlayP: '',
-  chroma: false, keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
-  printOn: false, printer: '', paper: '10x15', printV: 2, autoPrint: false, maxCopies: 3, zoom: 100,
+  chroma: false, keyAuto: true, bdGuest: true, bdFixed: 'bosco', keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
+  printOn: true, printer: '', paper: '10x15', printV: 2, autoPrint: false, maxCopies: 3, zoom: 100,
   repo: 'NookLabsDS/NookBoot',
   shareOn: true, sharePort: 8095, shareIp: '', wifiName: '', wifiPass: '',
 };
@@ -45,13 +45,14 @@ function readJson(file, def) { try { return JSON.parse(fs.readFileSync(file, 'ut
 function loadCfg() {
   const c = readJson(cfgFile(), {});
   cfg = { ...DEFAULTS, ...c, modes: { ...DEFAULTS.modes, ...(c.modes || {}) } };
-  // Dalla 1.3.0 la decorazione si sceglie per nome e le foto si consegnano con il QR (la stampa si riaccende da Stampa)
+  // Dalla 1.3.0 la decorazione si sceglie per nome e le foto si consegnano con il QR
   if (!c.look) {
-    cfg.look = 1; cfg.printOn = false; cfg.shareOn = true;
+    cfg.look = 1; cfg.shareOn = true;
     if (!c.reviewSeconds || c.reviewSeconds === 40) cfg.reviewSeconds = 60;
     if (typeof c.decor === 'boolean') cfg.decor = !c.decor ? 'nessuna' : { natale: 'ghirlanda', festa: 'coriandoli' }[c.theme] || 'fiocchi';
     if (c.theme && c.theme !== 'natale') cfg.border = 0;
   }
+  if (cfg.look < 2) { cfg.look = 2; cfg.printOn = true; } // dalla 1.5.2 la stampa torna, insieme al QR
   if (!c.printV) cfg.paper = '10x15'; // dalla 1.2.3 la carta giusta si trova da sola
 }
 

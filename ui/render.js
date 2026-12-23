@@ -288,17 +288,59 @@ export async function backdrop(id) {
 
 // ---------- sfondo verde (WebGL) ----------
 const VS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
+// Il colore si confronta tolta la luminosità: così pieghe, ombre e teli scuri restano "lo stesso verde".
 const FS = `precision mediump float;varying vec2 v;uniform sampler2D t;uniform vec3 k;uniform float a,b;
-vec2 cc(vec3 c){return vec2(-.169*c.r-.331*c.g+.5*c.b,.5*c.r-.419*c.g-.081*c.b);}
-void main(){vec3 c=texture2D(t,v).rgb;vec2 kc=cc(k);float d=distance(cc(c),kc);
-float m=smoothstep(a,a+b,d);
-vec2 n=normalize(kc);float s=max(0.,dot(cc(c),n)-length(kc)*.18);
-if(k.g>k.b){float l=max(c.r,c.b);c.g=mix(c.g,min(c.g,l),step(.0001,s));}else{float l=max(c.r,c.g);c.b=mix(c.b,min(c.b,l),step(.0001,s));}
+vec2 cc(vec3 c){return vec2(-.169*c.r-.331*c.g+.5*c.b,.5*c.r-.419*c.g-.081*c.b)/(dot(c,vec3(.299,.587,.114))+.06);}
+void main(){vec3 c=texture2D(t,v).rgb;vec2 kc=cc(k);float l=max(length(kc),.08);
+float m=smoothstep(a,a+b,distance(cc(c),kc)/l);
+if(dot(cc(c),kc)/l>l*.12){if(k.g>k.b)c.g=min(c.g,max(c.r,c.b));else c.b=min(c.b,max(c.r,c.g));}
 gl_FragColor=vec4(c*m,m);}`;
+const limits = (c) => [c.keyTol / 50, Math.max(0.02, c.keySoft / 50)];
+const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+// Stessi conti senza scheda grafica, per i PC dove WebGL non parte
+function keyCpu(out, src, key, c) {
+  const [w, h] = size(src);
+  if (out.width !== w || out.height !== h) { out.width = w; out.height = h; }
+  const g = out.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, w, h); g.drawImage(src, 0, 0, w, h);
+  const im = g.getImageData(0, 0, w, h), d = im.data, [a, b] = limits(c), green = key[1] > key[2];
+  const cc = (r, gr, bl) => { const y = 0.299 * r + 0.587 * gr + 0.114 * bl + 15.3; return [(-0.169 * r - 0.331 * gr + 0.5 * bl) / y, (0.5 * r - 0.419 * gr - 0.081 * bl) / y]; };
+  const [kx, ky] = cc(...key), l = Math.max(Math.hypot(kx, ky), 0.08);
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], gr = d[i + 1], bl = d[i + 2], y = 0.299 * r + 0.587 * gr + 0.114 * bl + 15.3;
+    const x1 = (-0.169 * r - 0.331 * gr + 0.5 * bl) / y, y1 = (0.5 * r - 0.419 * gr - 0.081 * bl) / y;
+    const q = Math.max(0, Math.min(1, (Math.hypot(x1 - kx, y1 - ky) / l - a) / b));
+    if ((x1 * kx + y1 * ky) / l > l * 0.12) { if (green) d[i + 1] = Math.min(gr, Math.max(r, bl)); else d[i + 2] = Math.min(bl, Math.max(r, gr)); }
+    d[i + 3] = 255 * q * q * (3 - 2 * q);
+  }
+  g.putImageData(im, 0, 0);
+  return out;
+}
+// Cerca il telo lungo i bordi dell'immagine (in basso ci sono le persone) e ne misura il colore
+const probe = canvas(96, 64), probeG = probe.getContext('2d', { willReadFrequently: true });
+export function findKey(src) {
+  probeG.drawImage(src, 0, 0, 96, 64);
+  const d = probeG.getImageData(0, 0, 96, 64).data, sum = { g: [0, 0, 0, 0], b: [0, 0, 0, 0] };
+  let n = 0;
+  for (let y = 0; y < 52; y++) for (let x = 0; x < 96; x++) {
+    if (y > 9 && x > 13 && x < 82) continue;
+    const i = (y * 96 + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2]; n++;
+    const s = g > 28 && g - Math.max(r, b) > g * 0.16 ? sum.g : b > 40 && b - Math.max(r, g) > b * 0.25 ? sum.b : null;
+    if (s) { s[0] += r; s[1] += g; s[2] += b; s[3]++; }
+  }
+  const s = sum.g[3] >= sum.b[3] ? sum.g : sum.b;
+  return s[3] < n * 0.25 ? null : [0, 1, 2].map((i) => Math.round(s[i] / s[3]));
+}
 export class Chroma {
-  constructor() {
-    this.c = canvas(16, 16);
-    const g = (this.g = this.c.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true }));
+  constructor(gpu = true) {
+    this.c = canvas(16, 16); this.cpu = canvas(16, 16); this.found = null; this.last = -1e9;
+    if (!gpu) return;
+    try { this.init(); } catch (e) { console.warn('WebGL', e.message); this.g = null; }
+    this.c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.g = null; });
+    this.c.addEventListener('webglcontextrestored', () => { try { this.init(); } catch { this.g = null; } });
+  }
+
+  init() {
+    const g = this.c.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true });
     if (!g) return;
     const p = g.createProgram();
     for (const [t, s] of [[g.VERTEX_SHADER, VS], [g.FRAGMENT_SHADER, FS]]) {
@@ -314,19 +356,27 @@ export class Chroma {
     g.bindTexture(g.TEXTURE_2D, g.createTexture());
     for (const [k, x] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, k, x);
     this.u = (n) => g.getUniformLocation(p, n);
+    this.g = g; this.max = g.getParameter(g.MAX_TEXTURE_SIZE);
   }
 
-  key(src, c) {
-    const g = this.g;
-    if (!g) return src;
-    const [w, h] = size(src);
+  // still: foto finita, il telo si misura su quella; dal vivo basta due volte al secondo
+  colour(src, c, still) {
+    if (!c.keyAuto) return rgb(c.keyColor);
+    if (still) return findKey(src) || this.found || rgb(c.keyColor);
+    const now = performance.now();
+    if (now - this.last > 500) { this.last = now; this.found = findKey(src) || this.found; }
+    return this.found || rgb(c.keyColor);
+  }
+
+  key(src, c, still) {
+    const g = this.g, k = this.colour(src, c, still), [w, h] = size(src);
+    if (!g || g.isContextLost() || Math.max(w, h) > this.max) return keyCpu(this.cpu, src, k, c);
     if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; }
     g.viewport(0, 0, w, h);
     g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, src);
-    const n = parseInt(c.keyColor.slice(1), 16);
-    g.uniform3f(this.u('k'), (n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
-    g.uniform1f(this.u('a'), c.keyTol / 200);
-    g.uniform1f(this.u('b'), Math.max(0.005, c.keySoft / 200));
+    const [a, b] = limits(c);
+    g.uniform3f(this.u('k'), k[0] / 255, k[1] / 255, k[2] / 255);
+    g.uniform1f(this.u('a'), a); g.uniform1f(this.u('b'), b);
     g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT);
     g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
     return this.c;

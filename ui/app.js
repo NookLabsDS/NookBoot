@@ -61,11 +61,11 @@ let bdId = null, bdImg = null, frozen = false;
 async function setBackdrop(id) { bdId = id; bdImg = id ? await backdrop(id) : null; }
 const dim = (s) => [s.videoWidth || s.width, s.videoHeight || s.height];
 // Applica lo sfondo a un'immagine e restituisce una tela 3:2
-function treat(src, w, target) {
+function treat(src, w, target, bg = bdImg) {
   const c = target || canvas(w, (w * 2) / 3);
   const g = c.getContext('2d');
   const b = { x: 0, y: 0, w: c.width, h: c.height };
-  if (C.chroma && bdImg) { cover(g, bdImg, b); cover(g, chroma.key(src, C), b); } else cover(g, src, b);
+  if (C.chroma && bg) { cover(g, bg, b); cover(g, chroma.key(src, C, !target), b); } else cover(g, src, b);
   return c;
 }
 const stage = $('#stage'), mini = $('#miniLive');
@@ -191,7 +191,8 @@ async function begin(mode) {
       for (const l of C.layouts) items.push({ id: l, label: layoutsOf(C)[l].label, pic: thumb((await compose(l, [], C))[C.printOn ? 'print' : 'share'], 420) });
       check(id); layout = await choose('Scegli il formato', items, id); check(id);
     }
-    if (C.chroma) {
+    if (C.chroma && !C.bdGuest) { await setBackdrop(C.bdFixed); if (!bdImg) await setBackdrop('bosco'); check(id); }
+    else if (C.chroma) {
       const items = [];
       for (const b of backdrops(C)) { const im = await backdrop(b.id); if (im) items.push({ id: b.id, label: b.label, pic: thumb(im, 420) }); }
       check(id); await setBackdrop(await choose('Dove vuoi essere?', items, id)); check(id);
@@ -497,7 +498,7 @@ function set(k, v, { now, redraw } = {}) {
   C[k] = v; pending[k] = v; clearTimeout(saveT); saveT = setTimeout(flush, now ? 0 : 400);
   exitHint(); sheetSoon(); if (redraw) openTab(tab);
 }
-const row = (label, ctl, hint) => el('div', { className: 'f' }, el('label', { textContent: label }), ctl, hint ? el('div', { className: 'hint', textContent: hint }) : null);
+const row = (label, ctl, hint) => el('div', { className: 'f' }, el('label', { textContent: label, onclick: () => { if (ctl.type === 'checkbox') ctl.click(); } }), ctl, hint ? el('div', { className: 'hint', textContent: hint }) : null);
 const text = (k, o = {}) => el('input', { type: o.type || 'text', value: C[k], placeholder: o.ph || '', oninput: (e) => set(k, e.target.value) });
 const num = (k, min, max) => {
   const put = (x) => { const v = Math.max(min, Math.min(max, Math.round(+x) || min)); i.value = v; set(k, v); };
@@ -533,14 +534,12 @@ const sample = canvas(1200, 800); drawDemo(0, sample);
 function sheetSoon() { clearTimeout(sheetT); sheetT = setTimeout(drawSheet, 120); }
 async function drawSheet() {
   const l = C.layouts[layoutShown % Math.max(1, C.layouts.length)] || 'singola';
-  const old = [bdId, bdImg];
-  if (C.chroma) await setBackdrop('bosco');
-  const shot = treat(sample, 1200);
-  [bdId, bdImg] = old;
+  const shot = treat(sample, 1200, null, C.chroma ? await chosen() : null);
   const o = await compose(l, [shot], C);
   $('#sheet').replaceChildren(C.printOn ? o.print : o.share);
 }
-const previewBackdrop = () => setBackdrop(C.chroma && tab === 'verde' ? 'bosco' : null);
+const chosen = async () => (await backdrop(C.bdFixed).catch(() => null)) || backdrop('bosco'); // l'immagine può essere stata tolta
+const previewBackdrop = async () => { bdId = null; bdImg = C.chroma && tab === 'verde' ? await chosen() : null; };
 
 const themePics = {}, thumbShot = canvas(600, 400);
 { const g = thumbShot.getContext('2d'); g.fillStyle = '#cfd6da'; g.fillRect(0, 0, 600, 400); }
@@ -597,30 +596,35 @@ const TABS = {
   }],
   verde: ['Sfondo verde', async () => {
     const box = el('div', { className: 'row' });
-    for (const b of backdrops(C)) { const im = await backdrop(b.id); if (!im) continue; box.append(el('div', { className: 'pick' }, thumb(im, 240), b.label, b.id.startsWith('f:') ? btn('Togli', () => set('backdrops', C.backdrops.filter((f) => 'f:' + f !== b.id), { redraw: true }), 'link') : null)); }
+    for (const b of backdrops(C)) { const im = await backdrop(b.id); if (!im) continue; box.append(el('div', { className: 'model' },
+      el('button', { className: 'pick' + (C.bdFixed === b.id ? ' on' : ''), onclick: () => { set('chroma', true); set('bdFixed', b.id, { redraw: true }); } }, thumb(im, 240), b.label),
+      b.id.startsWith('f:') ? btn('Togli', () => set('backdrops', C.backdrops.filter((f) => 'f:' + f !== b.id), { redraw: true }), 'btn') : null)); }
     const pickKey = btn('Prendi il colore dall\'anteprima', () => {
       toast('Tocca sul telo verde nell\'anteprima dal vivo'); const old = bdImg; bdImg = null; mini.style.cursor = 'crosshair';
       mini.addEventListener('click', (e) => {
         const b = mini.getBoundingClientRect(); const d = mini.getContext('2d').getImageData(Math.max(0, ((e.clientX - b.x) / b.width) * mini.width - 4), Math.max(0, ((e.clientY - b.y) / b.height) * mini.height - 4), 8, 8).data;
         const m = [0, 1, 2].map((k) => { let s = 0; for (let i = k; i < d.length; i += 4) s += d[i]; return Math.round(s / (d.length / 4)); });
-        mini.style.cursor = ''; bdImg = old; set('keyColor', '#' + m.map((x) => x.toString(16).padStart(2, '0')).join(''), { redraw: true });
+        mini.style.cursor = ''; bdImg = old; set('keyAuto', false); set('keyColor', '#' + m.map((x) => x.toString(16).padStart(2, '0')).join(''), { redraw: true });
       }, { once: true });
     }, 'btn');
     return [...head('Sfondo verde', 'Serve un telo verde o blu, teso e illuminato in modo uniforme. L\'anteprima a destra mostra il risultato.'),
-      row('Attivo', tick2('chroma', previewBackdrop)), row('Colore del telo', el('div', { className: 'row' }, color('keyColor'), pickKey)),
+      row('Attivo', tick2('chroma', previewBackdrop)),
+      row('Trova il telo da solo', el('input', { type: 'checkbox', checked: C.keyAuto, onchange: (e) => set('keyAuto', e.target.checked, { redraw: true }) }), 'Misura il colore del telo in ogni foto. Il telo deve arrivare ai lati e in alto nell\'inquadratura.'),
+      ...(C.keyAuto ? [] : [row('Colore del telo', el('div', { className: 'row' }, color('keyColor'), pickKey))]),
       row('Tolleranza', range('keyTol', 5, 90), 'Alzala se resta del verde, abbassala se spariscono pezzi di persona.'), row('Morbidezza bordi', range('keySoft', 1, 50)),
-      row('Sfondi', el('div', {}, box, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Aggiungi un\'immagine', async () => { const f = await choosePic('sfondi', 'Scegli uno sfondo'); if (f) set('backdrops', [...C.backdrops, f], { redraw: true }); }, 'btn'))))];
+      row('Gli ospiti scelgono lo sfondo', tick2('bdGuest'), 'Senza spunta si usa sempre lo sfondo toccato qui sotto.'),
+      row('Sfondi', el('div', {}, box, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Aggiungi un\'immagine', async () => { const f = await choosePic('sfondi', 'Scegli uno sfondo'); if (!f) return; if (!C.backdrops.includes(f)) set('backdrops', [...C.backdrops, f]); set('chroma', true); set('bdFixed', 'f:' + f, { redraw: true }); }, 'btn'))), 'Tocca uno sfondo per vederlo nell\'anteprima a destra.')];
   }],
   stampa: ['Stampa', async () => {
     const pr = await api.printers().catch(() => []);
-    const paper = select('paper', [['10x15', 'Automatica 10x15 cm (4x6 pollici)'], ['driver', 'Quella impostata nel driver'], ...(C.paper.startsWith('n:') ? [[C.paper, C.paper.slice(2)]] : [])], () => openTab('stampa'));
+    const paper = select('paper', [['10x15', 'Automatica: cartolina 100x148 mm (RP-108)'], ['driver', 'Quella impostata nel driver'], ...(C.paper.startsWith('n:') ? [[C.paper, C.paper.slice(2)]] : [])], () => openTab('stampa'));
     const found = el('span', { textContent: 'Chiedo le carte alla stampante…' });
     api.papers().then((r) => {
       if (!r.ok) { found.textContent = r.error ? 'Carte non lette: ' + r.error : ''; return; }
       for (const p of r.list) if (C.paper !== 'n:' + p.name) paper.append(el('option', { value: 'n:' + p.name, textContent: `${p.name} (${p.size} mm)` }));
       found.textContent = `In automatico usa: ${r.pick}. Se la stampante dice "Misura carta non corretta", scegli un'altra carta dall'elenco.`;
     });
-    return [...head('Stampa', 'Formato 10x15 a 300 punti per pollice. Il bordo assente si imposta nel driver della stampante.'),
+    return [...head('Stampa', 'Per i fogli Canon SELPHY 100x148 mm (RP-108). Dopo la foto l\'ospite trova il QR e il tasto Stampa.'),
       row('Permetti la stampa', tick2('printOn')), row('Stampante', select('printer', [['', pr.length ? 'Predefinita di Windows' : 'Nessuna stampante trovata'], ...pr.map((p) => [p.name, p.label])], () => openTab('stampa'))),
       row('Carta', paper), row('', found),
       row('Stampante di Windows', el('div', { className: 'row' }, btn('Preferenze del driver', async () => { if (!(await api.printPrefs())) toast('Scegli prima una stampante'); }, 'btn'), btn('Annulla stampe in coda', async () => toast((await api.printClear()) ? 'Coda di stampa svuotata' : 'Non riesco a svuotare la coda'), 'btn'))),
