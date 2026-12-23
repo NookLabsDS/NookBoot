@@ -38,7 +38,7 @@ const get=(u,h={})=>new Promise((a,b)=>http.get(u,{headers:h},r=>{const p=[];r.o
   await tab('Fotocamera');await w.locator('.f',{hasText:'Sorgente'}).locator('select').selectOption('demo');await w.waitForTimeout(400);await w.locator('.f',{hasText:'Sorgente'}).locator('select').selectOption('dslr');
   await w.waitForSelector('#camStatus.ok:has-text("Macchina collegata")',{timeout:15000});await w.waitForTimeout(1200);await shot('30-dslr-'+mode);
   await w.click('#start');await w.click('#screen button:text-is("Foto")');await w.click('.cards button >> nth=0');const t=Date.now();await w.waitForSelector('.review',{timeout:90000});console.log(mode,'3 foto reflex in',Date.now()-t,'ms');await w.waitForTimeout(400);await shot('31-dslr-'+mode);
-  console.log((await get('http://127.0.0.1:5513/log')).b.toString());
+  console.log(execFileSync('curl',['-s','--ignore-content-length','http://127.0.0.1:5513/log']).toString());
   await w.keyboard.press('Escape');await w.keyboard.type('1234');await w.waitForSelector('#operator:not([hidden])');d.kill();
   if(mode=='nolive'){await w.waitForTimeout(500);await w.click('#start');await w.click('#screen button:text-is("Foto")');await w.click('.cards button >> nth=1');await w.waitForSelector('.review, h2:has-text("Lo scatto non")',{timeout:60000}).catch(()=>{});await shot('32-staccata');console.log('macchina staccata:',await w.textContent('#toast'))}
  }
