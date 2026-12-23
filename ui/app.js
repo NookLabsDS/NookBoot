@@ -550,9 +550,9 @@ const TABS = {
     const pr = await api.printers().catch(() => []);
     return [...head('Stampa', 'Formato 10x15 a 300 punti per pollice. Il bordo assente si imposta nel driver della stampante.'),
       row('Permetti la stampa', tick2('printOn')), row('Stampante', select('printer', [['', pr.length ? 'Predefinita di Windows' : 'Nessuna stampante trovata'], ...pr.map((p) => [p.name, p.label])])),
-      row('Carta', select('paper', [['10x15', '10x15 cm (4x6 pollici)'], ['driver', 'Quella impostata nel driver']]), 'Se la stampa esce tagliata o con bordi strani, prova quella del driver.'),
+      row('Carta', select('paper', [['10x15', 'Automatica 10x15 cm (4x6 pollici)'], ['driver', 'Quella impostata nel driver']]), 'La foto si adatta da sola alla carta della stampante.'),
       row('Ingrandimento', num('zoom', 80, 115), 'In percentuale: serve a togliere o recuperare un bordino.'), row('Copie massime', num('maxCopies', 1, 10)), row('Stampa da sola', tick2('autoPrint'), 'Stampa una copia appena la foto è pronta.'),
-      row('Prova', btn('Stampa una pagina di prova', async () => { await flush(); const shot = treat(sample, 1800); const o = await compose(C.layouts[0], [shot], C); const r = await api.print({ data: await jpg(toPortrait(o.print)), copies: 1 }); toast(r.ok ? 'Prova inviata alla stampante' : 'Stampa non riuscita: ' + r.error); }, 'btn')),
+      row('Prova', btn('Stampa una pagina di prova', async () => { await flush(); const shot = treat(sample, 1800); const o = await compose(C.layouts[0], [shot], C); const r = await api.print({ data: await jpg(toPortrait(o.print)), copies: 1 }); toast(r.ok ? 'Prova inviata alla stampante' + (r.paper ? `. Carta: ${r.paper.name}, ${r.paper.size} mm, area di stampa ${r.paper.area} mm` : '') : 'Stampa non riuscita: ' + r.error, 15000); }, 'btn')),
       el('p', { className: 'lead', textContent: 'Le strisce escono due per foglio, affiancate. Per separarle usa il taglio 5x15 del driver, se la stampante lo ha, o una taglierina.' })];
   }],
   condividi: ['QR e telefoni', async () => [...head('QR e telefoni', 'L\'ospite inquadra il QR e scarica i suoi file dal PC. Il telefono deve essere sulla stessa rete Wi-Fi; internet non serve.'),

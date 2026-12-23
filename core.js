@@ -6,6 +6,7 @@ const QRCode = require('qrcode');
 const { DccCamera } = require('./lib/camera');
 const { ShareServer, addresses } = require('./lib/share');
 const updater = require('./lib/updater');
+const { printWindows } = require('./lib/print');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 protocol.registerSchemesAsPrivileged([{ scheme: 'booth', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
@@ -20,7 +21,7 @@ const DEFAULTS = {
   theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', font: 'Pacifico', decor: true,
   logo: '', background: '', overlayL: '', overlayP: '',
   chroma: false, keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
-  printOn: true, printer: '', paper: '10x15', autoPrint: false, maxCopies: 3, zoom: 100,
+  printOn: true, printer: '', paper: '10x15', printV: 2, autoPrint: false, maxCopies: 3, zoom: 100,
   repo: 'NookLabsDS/NookBoot',
   shareOn: true, sharePort: 8095, shareIp: '', wifiName: '', wifiPass: '',
 };
@@ -42,6 +43,7 @@ function readJson(file, def) { try { return JSON.parse(fs.readFileSync(file, 'ut
 function loadCfg() {
   const c = readJson(cfgFile(), {});
   cfg = { ...DEFAULTS, ...c, modes: { ...DEFAULTS.modes, ...(c.modes || {}) } };
+  if (!c.printV) cfg.paper = '10x15'; // dalla 1.2.3 la carta giusta si trova da sola
 }
 
 let db = [];
@@ -221,6 +223,17 @@ async function printWindow(data) {
   return { w, done: () => { w.destroy(); fs.rmSync(tmp, { recursive: true, force: true }); } };
 }
 handle('print', async ({ id, data, copies }) => {
+  if (process.platform === 'win32') {
+    const n = Math.max(1, Math.min(20, copies | 0));
+    const file = path.join(app.getPath('temp'), `nookbooth-${Date.now()}.jpg`);
+    try {
+      fs.writeFileSync(file, Buffer.from(data));
+      const r = await printWindows(file, { printer: cfg.printer, copies: n, paper: cfg.paper, zoom: cfg.zoom });
+      const s = db.find((x) => x.id === id);
+      if (r.ok && s) { s.prints = (s.prints || 0) + n; writeJson(dbFile(), db); }
+      return r;
+    } catch (e) { return { ok: false, error: e.message }; } finally { fs.rmSync(file, { force: true }); }
+  }
   const { w, done } = await printWindow(data);
   const opt = { silent: true, printBackground: true, margins: { marginType: 'none' }, copies: Math.max(1, Math.min(20, copies | 0)) };
   if (cfg.printer) opt.deviceName = cfg.printer;
