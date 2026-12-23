@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Crea dist/: zip completo per Windows, app.asar e update.json per gli aggiornamenti.
+# Crea dist/: programma di installazione per Windows (serve nsis), app.asar e update.json per gli aggiornamenti.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 P=${1:-win32}; OUT=${2:-dist}
@@ -15,6 +15,7 @@ fs.writeFileSync(o+"/update.json",JSON.stringify({version:p.version,sha256,elect
 if [ "$P" = win32 ]; then
   rm -rf "$OUT/build/NookBooth"; mv "$D" "$OUT/build/NookBooth"
   sed 's/$/\r/' LEGGIMI.txt > "$OUT/build/NookBooth/LEGGIMI.txt"
-  rm -f "$OUT/NookBooth-Windows.zip"; Z="$(cd "$OUT" && pwd)/NookBooth-Windows.zip"
-  (cd "$OUT/build" && zip -qr9 "$Z" NookBooth)
+  O="$(cd "$OUT" && pwd)"
+  makensis -V2 -INPUTCHARSET UTF8 -DVERSION="$(node -p 'require("./package.json").version')" \
+    -DSRC="$O/build/NookBooth" -DICON="$PWD/icon.ico" -DOUT="$O/NookBooth-Installa.exe" scripts/installer.nsi
 fi

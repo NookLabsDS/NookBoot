@@ -480,7 +480,7 @@ async function checkUpdate(manual) {
 }
 upBtn.onclick = async () => {
   if (!upFound) return checkUpdate(true);
-  if (upFound.full) { toast('Questa versione cambia anche il motore: scarica lo zip completo da GitHub', 9000); return api.openRelease(); }
+  if (upFound.full) { toast('Questa versione cambia anche il motore: scarica e apri NookBooth-Installa.exe', 9000); return api.openRelease(); }
   upBusy = true; upBtn.disabled = true; $('#start').disabled = true; upBtn.textContent = 'Scarico…'; commit();
   await flush();
   const r = await api.updateInstall();

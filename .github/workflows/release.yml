@@ -22,6 +22,7 @@ jobs:
         with: { node-version: 22 }
       - if: steps.v.outputs.nuova == 'si'
         run: |
+          sudo apt-get update -q && sudo apt-get install -yq nsis
           npm ci
           bash scripts/pack.sh win32 dist
-          gh release create "v${{ steps.v.outputs.v }}" dist/app.asar dist/update.json dist/NookBooth-Windows.zip --target "$GITHUB_SHA" --title "NookBooth ${{ steps.v.outputs.v }}" --generate-notes
+          gh release create "v${{ steps.v.outputs.v }}" dist/app.asar dist/update.json dist/NookBooth-Installa.exe --target "$GITHUB_SHA" --title "NookBooth ${{ steps.v.outputs.v }}" --generate-notes

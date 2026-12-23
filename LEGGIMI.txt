@@ -1,9 +1,10 @@
 NOOKBOOTH - PHOTOBOOTH PER WINDOWS
 
-AVVIO
-1. Estrai tutto lo zip in una cartella (non aprire il programma da dentro lo zip).
-2. Apri NookBooth.exe. Il programma non ha una firma digitale: se compare l'avviso blu di Windows,
-   scegli "Ulteriori informazioni" e poi "Esegui comunque".
+INSTALLAZIONE
+1. Apri NookBooth-Installa.exe e tocca Avanti. Il programma non ha una firma digitale: se compare
+   l'avviso blu di Windows, scegli "Ulteriori informazioni" e poi "Esegui comunque".
+2. Alla fine trovi l'icona NookBooth sul desktop e nel menu Start.
+   Per toglierlo: Impostazioni di Windows > App. Impostazioni e scatti in Documenti restano.
 3. Se Windows chiede il permesso di rete, consentilo: serve per i QR.
 Parte in modalità prova, con immagini finte: puoi provarlo subito senza macchina.
 
