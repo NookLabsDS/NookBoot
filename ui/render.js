@@ -1,11 +1,20 @@
 // Grafica: modelli di stampa, temi, sfondi, filtri e sfondo verde.
+import { back, front, onSnow, rng } from './decor.js';
+export { DECOR, scene } from './decor.js';
+
+const T = (label, bg, ink, accent, deco, font, decor, border = 6, round = false) => ({ label, bg, ink, accent, deco, font, decor, border, round });
 export const THEMES = {
-  natale: { label: 'Natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', font: 'Pacifico', decor: true },
-  inverno: { label: 'Inverno', bg: '#dfeaf1', ink: '#17364d', accent: '#3f7fa6', font: 'Playfair', decor: true },
-  notte: { label: 'Notte', bg: '#0b1730', ink: '#ffffff', accent: '#3cc199', font: 'Bricolage', decor: false },
-  chiaro: { label: 'Bianco', bg: '#ffffff', ink: '#1c1c1c', accent: '#8a8a8a', font: 'Playfair', decor: false },
-  festa: { label: 'Festa', bg: '#ffcf33', ink: '#2b1a52', accent: '#e8476a', font: 'Bricolage', decor: true },
+  natale: T('Ghirlanda', '#7d1522', '#fff6e6', '#e9b44c', '#2f7a4f', 'Pacifico', 'ghirlanda'),
+  maglione: T('Maglione', '#a3202b', '#fff4e2', '#f0b941', '#1c5c45', 'Mountains', 'maglione', 10),
+  bosco: T('Bosco', '#11394a', '#f5faf9', '#c0392b', '#1f6650', 'Berkshire', 'bosco', 6, true),
+  luci: T('Luci', '#0f3d31', '#fff8e7', '#ffb84d', '#1f7a5c', 'Pacifico', 'luci'),
+  capodanno: T('Capodanno', '#17132f', '#fff1cf', '#f0bf4a', '#ef6f8f', 'Berkshire', 'fuochi', 4),
+  inverno: T('Inverno', '#dfeaf1', '#17364d', '#3f7fa6', '#7fb0cc', 'Playfair', 'fiocchi', 0),
+  festa: T('Festa', '#ffcf33', '#2b1a52', '#e8476a', '#2f9e8f', 'Bricolage', 'coriandoli', 8, true),
+  notte: T('Notte', '#0b1730', '#ffffff', '#3cc199', '#3cc199', 'Bricolage', 'nessuna', 0),
+  chiaro: T('Bianco', '#ffffff', '#1c1c1c', '#8a8a8a', '#8a8a8a', 'Playfair', 'nessuna', 0),
 };
+export const FONTS = { Pacifico: ['Pacifico', 'Pacifico'], Berkshire: ['Berkshire', '"Berkshire Swash"'], Mountains: ['Natalizio', '"Mountains of Christmas"'], Playfair: ['Elegante', '"Playfair Display"'], Bricolage: ['Semplice', 'Bricolage'] };
 
 const r = (x, y, w, h) => ({ x, y, w, h });
 // Misure in pixel a 300 dpi su carta 10x15 (1800x1200)
@@ -50,50 +59,27 @@ function contain(g, src, b) {
   g.drawImage(src, b.x + (b.w - sw * k) / 2, b.y + (b.h - sh * k) / 2, sw * k, sh * k);
 }
 
-function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
-
-function flakes(g, w, h, c, box) {
-  const rand = rng(77);
-  g.save();
-  g.strokeStyle = g.fillStyle = c.accent;
-  g.lineCap = 'round';
-  for (let i = 0; i < (w * h) / 11000; i++) {
-    const x = rand() * w, y = rand() * h, s = 6 + rand() * 20;
-    // niente fiocchi dietro le scritte
-    if (box && y > box.y - 10 && y < box.y + box.h + 10 && Math.abs(x - box.x - box.w / 2) < Math.min(box.w * 0.48, 470)) continue;
-    g.globalAlpha = 0.25 + rand() * 0.5;
-    if (c.theme === 'festa') {
-      g.save(); g.translate(x, y); g.rotate(rand() * 6); g.fillStyle = rand() > 0.5 ? c.accent : c.ink; g.fillRect(-s / 2, -s / 5, s, s / 2.5); g.restore();
-    } else if (s < 13) { g.beginPath(); g.arc(x, y, s / 3, 0, 7); g.fill(); } else {
-      g.lineWidth = s / 9;
-      for (let a = 0; a < 6; a++) {
-        g.save(); g.translate(x, y); g.rotate((a * Math.PI) / 3);
-        g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -s); g.moveTo(-s / 4, -s * 0.8); g.lineTo(0, -s * 0.55); g.lineTo(s / 4, -s * 0.8); g.stroke(); g.restore();
-      }
-    }
-  }
-  g.restore();
-}
-
-const FAM = { Pacifico: 'Pacifico', Playfair: '"Playfair Display"', Bricolage: 'Bricolage' };
+export const family = (c) => (FONTS[c.font] || FONTS.Bricolage)[1];
 function fit(g, text, weight, fam, max, w) {
   let s = max;
   do { g.font = `${weight} ${s}px ${fam}, sans-serif`; s -= 2; } while (g.measureText(text).width > w && s > 14);
   return s + 2;
 }
 
-async function caption(g, b, c, over) {
-  const fam = FAM[c.font] || 'Bricolage';
+async function caption(g, b, c, over, H) {
+  const fam = family(c), snow = onSnow(c, b, H);
   const date = c.date ? new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const sub = [c.eventSub, date].filter(Boolean);
   const logo = c.logo && (await image(assetUrl(c.logo)));
   const tall = b.w / b.h < 2.2;
   let box = { ...b };
+  const big = (c.titleSize || 100) / 100;
   g.save();
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillStyle = over ? '#fff' : c.ink;
-  if (over) { g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 24; }
+  const plain = !over || snow || c.decor === 'maglione';
+  g.fillStyle = snow ? c.bg : plain ? c.ink : '#fff';
+  if (!plain) { g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 24; }
   if (logo) {
     if (tall) { const h = b.h * 0.4; contain(g, logo, { x: b.x, y: b.y, w: b.w, h }); box = { x: b.x, y: b.y + h, w: b.w, h: b.h - h }; } else {
       const w = Math.min(b.w * 0.2, b.h * 1.8); contain(g, logo, { x: b.x, y: b.y + 8, w, h: b.h - 16 });
@@ -102,57 +88,62 @@ async function caption(g, b, c, over) {
   }
   const lines = tall ? sub : [sub.join('  ·  ')].filter(Boolean);
   const cx = box.x + box.w / 2;
-  const subS = Math.min(box.h * 0.17, 46);
+  const subS = Math.min(box.h * 0.2, 46);
   const block = lines.length * subS * 1.35;
-  const ts = fit(g, c.eventName || ' ', 700, fam, Math.min((box.h - block) * 0.66, tall ? 120 : 130), box.w);
+  const ts = fit(g, c.eventName || ' ', 700, fam, Math.min((box.h - block) * 0.66, tall ? 120 : 130) * big, box.w);
   const total = ts * 1.45 + block;
   let y = box.y + (box.h - total) / 2 + ts * 0.72;
   g.fillText(c.eventName, cx, y);
   y += ts * 0.73 + subS * 0.66;
-  if (!over) g.fillStyle = c.theme === 'natale' ? c.accent : c.ink;
+  if (snow) g.fillStyle = c.accent; else if (plain && ['natale', 'luci', 'capodanno'].includes(c.theme)) g.fillStyle = c.accent;
   for (const l of lines) { fit(g, l, 600, 'Bricolage', subS, box.w); g.fillText(l, cx, y); y += subS * 1.35; }
   g.restore();
 }
 
-const fonts = () => Promise.all(['700 40px Pacifico', '700 40px "Playfair Display"', '700 40px Bricolage', '600 40px Bricolage'].map((f) => document.fonts.load(f)));
+export const fonts = () => Promise.all(['700 40px Pacifico', '700 40px "Playfair Display"', '700 40px Bricolage', '600 40px Bricolage', '700 40px "Berkshire Swash"', '700 40px "Mountains of Christmas"'].map((f) => document.fonts.load(f)));
 
 // Compone il foglio da stampare. shots: canvas o bitmap già pronti.
 export async function compose(layoutId, shots, c, filter = 'nessuno') {
   await fonts();
   const L = layoutsOf(c)[layoutId] || LAYOUTS.singola;
-  const W = L.strip ? L.w / 2 : L.w;
-  const one = canvas(W, L.h);
+  const W = L.strip ? L.w / 2 : L.w, H = L.h, k = L.strip ? 2 : 1; // la striscia va sul telefono a misura doppia
+  const one = canvas(W * k, H * k);
   const g = one.getContext('2d');
+  g.scale(k, k);
   g.fillStyle = c.bg;
-  g.fillRect(0, 0, W, L.h);
+  g.fillRect(0, 0, W, H);
   const bg = c.background && (await image(assetUrl(c.background)));
-  if (bg) cover(g, bg, { x: 0, y: 0, w: W, h: L.h });
-  else if (c.decor) flakes(g, W, L.h, c, L.text);
+  if (bg) cover(g, bg, { x: 0, y: 0, w: W, h: H });
+  else if (!L.over) back(g, W, H, c, L.text);
   L.photos.forEach((b, i) => {
     const s = shots[i % Math.max(1, shots.length)];
-    g.save();
+    const shape = () => { g.beginPath(); if (c.round && !L.over) g.roundRect(b.x, b.y, b.w, b.h, Math.min(b.w, b.h) * 0.06); else g.rect(b.x, b.y, b.w, b.h); };
+    g.save(); shape(); g.clip();
     if (s) { g.filter = FILTERS[filter].css; cover(g, s, b); } else { g.fillStyle = '#8c8c8c'; g.fillRect(b.x, b.y, b.w, b.h); }
     g.restore();
+    if (c.border && !L.over) { g.lineWidth = c.border * (W < 1000 ? 0.8 : 1.3); g.strokeStyle = c.ink; shape(); g.stroke(); }
   });
-  if (L.over) {
-    const gr = g.createLinearGradient(0, 850, 0, 1200);
-    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.55)');
-    g.fillStyle = gr; g.fillRect(0, 850, W, 350);
-  }
-  if (L.text) await caption(g, L.text, c, L.over);
-  let out = one;
-  if (L.strip) {
-    out = canvas(L.w, L.h);
-    const o = out.getContext('2d');
-    o.drawImage(one, 0, 0); o.drawImage(one, W, 0);
-  }
+  await dress(g, W, H, c, L.text, L.over);
   const ov = L.w > L.h ? c.overlayL : c.overlayP;
   const ovi = ov && (await image(assetUrl(ov)));
-  if (ovi) out.getContext('2d').drawImage(ovi, 0, 0, L.w, L.h);
-  if (!L.strip) return { print: out, share: out };
-  const sh = canvas(W, L.h);
-  sh.getContext('2d').drawImage(out, 0, 0);
-  return { print: out, share: sh };
+  if (ovi) g.drawImage(ovi, 0, 0, L.w, L.h);
+  if (!L.strip) return { print: one, share: one };
+  const out = canvas(L.w, L.h), o = out.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  o.drawImage(one, 0, 0, W, H); o.drawImage(one, W, 0, W, H);
+  if (ovi) o.drawImage(ovi, 0, 0, L.w, L.h);
+  return { print: out, share: one };
+}
+
+// Decorazioni e scritte sopra le foto
+async function dress(g, W, H, c, box, full) {
+  if (full && box && !['bosco', 'maglione'].includes(c.decor)) {
+    const y = box.y - H * 0.1, gr = g.createLinearGradient(0, y, 0, H);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.62)');
+    g.fillStyle = gr; g.fillRect(0, y, W, H - y);
+  }
+  front(g, W, H, c, box, full);
+  if (box) await caption(g, box, c, full, H);
 }
 
 // La stampante riceve sempre il foglio in verticale
@@ -166,17 +157,12 @@ export function toPortrait(c) {
 
 export const jpg = (c, q = 0.94) => new Promise((res) => c.toBlob((b) => b.arrayBuffer().then(res), 'image/jpeg', q));
 
-// Fascetta con il nome evento per GIF e video
-export function stamp(g, w, h, c) {
-  const bh = h * 0.13;
-  const gr = g.createLinearGradient(0, h - bh * 1.8, 0, h);
-  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.6)');
-  g.save();
-  g.fillStyle = gr; g.fillRect(0, h - bh * 1.8, w, bh * 1.8);
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  fit(g, c.eventName || ' ', 700, FAM[c.font] || 'Bricolage', bh * 0.55, w * 0.9);
-  g.fillText(c.eventName, w / 2, h - bh * 0.6);
-  g.restore();
+// Cornice trasparente con decorazioni e nome evento, da posare su ogni fotogramma di GIF e video
+export async function frame(w, h, c) {
+  await fonts();
+  const o = canvas(w, h);
+  await dress(o.getContext('2d'), w, h, { ...c, date: false, logo: '' }, { x: w * 0.06, y: h * 0.8, w: w * 0.88, h: h * 0.18 }, true);
+  return o;
 }
 
 // ---------- sfondi per il green screen ----------

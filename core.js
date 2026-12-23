@@ -16,13 +16,14 @@ const DEFAULTS = {
   eventName: 'Buon Natale', eventSub: 'Natale 2026', date: true,
   modes: { photo: true, gif: true, boomerang: true, video: true },
   source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
-  countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 40, sounds: true, filters: true, gallery: true, pin: '1234', osk: true,
+  countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 60, sounds: true, filters: true, gallery: true, pin: '1234', osk: true,
   custom: [],
   layouts: ['strisce', 'singola', 'griglia'],
-  theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', font: 'Pacifico', decor: true,
+  theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', deco: '#2f7a4f', font: 'Pacifico', titleSize: 100, decor: 'ghirlanda', border: 6, round: false,
+  homeText: 'Scegli, sorridi e porta la foto sul telefono', qrText: 'Inquadra e scarica', thanksText: 'Grazie!',
   logo: '', background: '', overlayL: '', overlayP: '',
   chroma: false, keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
-  printOn: true, printer: '', paper: '10x15', printV: 2, autoPrint: false, maxCopies: 3, zoom: 100,
+  printOn: false, printer: '', paper: '10x15', printV: 2, autoPrint: false, maxCopies: 3, zoom: 100,
   repo: 'NookLabsDS/NookBoot',
   shareOn: true, sharePort: 8095, shareIp: '', wifiName: '', wifiPass: '',
 };
@@ -44,11 +45,18 @@ function readJson(file, def) { try { return JSON.parse(fs.readFileSync(file, 'ut
 function loadCfg() {
   const c = readJson(cfgFile(), {});
   cfg = { ...DEFAULTS, ...c, modes: { ...DEFAULTS.modes, ...(c.modes || {}) } };
+  // Dalla 1.3.0 la decorazione si sceglie per nome e le foto si consegnano con il QR (la stampa si riaccende da Stampa)
+  if (!c.look) {
+    cfg.look = 1; cfg.printOn = false; cfg.shareOn = true;
+    if (!c.reviewSeconds || c.reviewSeconds === 40) cfg.reviewSeconds = 60;
+    if (typeof c.decor === 'boolean') cfg.decor = !c.decor ? 'nessuna' : { natale: 'ghirlanda', festa: 'coriandoli' }[c.theme] || 'fiocchi';
+    if (c.theme && c.theme !== 'natale') cfg.border = 0;
+  }
   if (!c.printV) cfg.paper = '10x15'; // dalla 1.2.3 la carta giusta si trova da sola
 }
 
 let db = [];
-const share = new ShareServer(() => cfg.eventName);
+const share = new ShareServer(() => cfg);
 function loadDb() {
   db = readJson(dbFile(), []);
   for (const s of db) share.restore(s.token, s.files.map((f) => path.join(eventDir(), f)));

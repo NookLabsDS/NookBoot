@@ -1,4 +1,4 @@
-import { THEMES, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, stamp, backdrops, backdrop, Chroma } from './render.js';
+import { THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, frame, scene, family, fonts, backdrops, backdrop, Chroma } from './render.js';
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -104,7 +104,7 @@ const guest = $('#guest'), screen = $('#screen'), count = $('#count');
 let run = 0, idle, lastAct = 0, keyStart = null;
 const STOP = Symbol('stop');
 const check = (id) => { if (id !== run) throw STOP; };
-function show(mode, ...kids) { guest.className = mode; stage.className = (C.mirror ? 'mirror ' : '') + (mode === 'shooting' ? 'fit' : ''); screen.replaceChildren(...kids.filter(Boolean)); clearTimeout(idle); keyStart = null; }
+function show(mode, ...kids) { decorate(mode); guest.className = mode; stage.className = (C.mirror ? 'mirror ' : '') + (mode === 'shooting' ? 'fit' : ''); screen.replaceChildren(...kids.filter(Boolean)); clearTimeout(idle); keyStart = null; }
 const backHome = (s) => { clearTimeout(idle); idle = setTimeout(home, s * 1000); };
 const press = (b, fn) => { b.onpointerdown = (e) => { if (e.button <= 0) fn(); }; b.onclick = (e) => { if (!e.detail) fn(); }; return b; }; // risponde appena si tocca, anche se il dito scivola
 // Se la schermata cambia mentre il dito è ancora giù, il resto del tocco non deve finire su ciò che appare sotto.
@@ -136,13 +136,26 @@ const MODES = { photo: 'Foto', gif: 'GIF', boomerang: 'Boomerang', video: 'Video
 function applyTheme() {
   const s = document.documentElement.style;
   s.setProperty('--bg', C.bg); s.setProperty('--ink', C.ink); s.setProperty('--accent', C.accent);
-  s.setProperty('--title', { Pacifico: 'Pacifico', Playfair: '"Playfair Display"', Bricolage: 'Bricolage' }[C.font]);
+  s.setProperty('--title', family(C)); s.setProperty('--ts', C.titleSize / 100);
+  document.body.dataset.decor = C.decor;
 }
+// Decorazioni delle schermate degli ospiti, disegnate una volta per tipo
+const deco = $('#deco');
+function decorate(mode) {
+  const kind = mode === 'home' ? 'home' : mode === 'solid' ? 'solid' : '';
+  deco.hidden = !kind || C.decor === 'nessuna';
+  if (deco.hidden) return;
+  const w = innerWidth, h = innerHeight, key = [kind, w, h, C.bg, C.ink, C.accent, C.deco, C.decor].join();
+  if (deco.dataset.key === key) return;
+  deco.dataset.key = key; deco.width = w; deco.height = h;
+  scene(deco.getContext('2d'), w, h, C, kind === 'home');
+}
+addEventListener('resize', () => { if (inGuest) decorate(guest.className); });
 
 function home() {
   run++; frozen = false; count.hidden = true; setBackdrop(null);
   const ms = Object.keys(MODES).filter((m) => C.modes[m]);
-  show('home', el('h1', { textContent: C.eventName }),
+  show('home', el('h1', { textContent: C.eventName }), C.homeText ? el('p', { textContent: C.homeText }) : null,
     el('div', { className: 'big' }, ...ms.map((m) => btn(MODES[m], () => begin(m)))),
     C.gallery ? btn('Guarda gli scatti della festa', gallery, 'link') : null);
   if (ms.length) keyStart = () => begin(ms[0]);
@@ -165,7 +178,7 @@ async function begin(mode) {
     let layout = C.layouts[0] || 'singola';
     if (mode === 'photo' && C.layouts.length > 1) {
       const items = [];
-      for (const l of C.layouts) items.push({ id: l, label: layoutsOf(C)[l].label, pic: thumb((await compose(l, [], C)).print, 420) });
+      for (const l of C.layouts) items.push({ id: l, label: layoutsOf(C)[l].label, pic: thumb((await compose(l, [], C))[C.printOn ? 'print' : 'share'], 420) });
       check(id); layout = await choose('Scegli il formato', items, id); check(id);
     }
     if (C.chroma) {
@@ -174,6 +187,7 @@ async function begin(mode) {
       check(id); await setBackdrop(await choose('Dove vuoi essere?', items, id)); check(id);
     }
     if (!live.src) throw new Error('La macchina fotografica non è pronta');
+    frameGif = await frame(GW, GH, C); check(id);
     if (mode === 'photo') await photoFlow(id, layout);
     else if (mode === 'video') await videoFlow(id);
     else await gifFlow(id, mode);
@@ -213,7 +227,8 @@ async function photoFlow(id, layout) {
 }
 
 const GW = 600, GH = 400;
-function snap() { const c = treat(live.src, GW); stamp(c.getContext('2d'), GW, GH, C); return c.getContext('2d').getImageData(0, 0, GW, GH).data; }
+let frameGif = null;
+function snap() { const c = treat(live.src, GW); c.getContext('2d').drawImage(frameGif, 0, 0); return c.getContext('2d').getImageData(0, 0, GW, GH).data; }
 async function encodeGif(frames, delay, bounce) {
   const gif = GIFEncoder();
   const enc = [];
@@ -249,13 +264,13 @@ async function videoFlow(id) {
   const w = 1056, h = 704, c = canvas(w, h), g = c.getContext('2d');
   let mic = null;
   try { mic = await navigator.mediaDevices.getUserMedia({ audio: C.micId ? { deviceId: { exact: C.micId } } : true }); } catch { toast('Nessun microfono: il video sarà senza audio'); }
-  const stream = c.captureStream(25);
+  const stream = c.captureStream(25), fr = await frame(w, h, C);
   try {
     show('shooting', el('div', { className: 'pill', textContent: `Video di ${C.videoSeconds} secondi` }));
     await countdown(C.countdown, id);
     count.textContent = 'Azione!';
     const type = ['video/mp4;codecs=avc1.4D401F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,opus', 'video/mp4', 'video/webm;codecs=vp8,opus'].find((t) => MediaRecorder.isTypeSupported(t));
-    const draw = () => { treat(live.src, 0, c); stamp(g, w, h, C); };
+    const draw = () => { treat(live.src, 0, c); g.drawImage(fr, 0, 0); };
     draw();
     recording = c;
     const timer = setInterval(() => { try { draw(); } catch {} }, 40);
@@ -310,11 +325,12 @@ async function review(id, r) {
     out.append(r.ext === 'gif' ? el('img', { src: url }) : el('video', { src: url, autoplay: true, loop: true, controls: false }));
   }
   if (r.mode === 'photo' && C.printOn) side.append(printBox(() => queue.then(async () => ({ id: saved.id, data: await jpg(printable(sheet.print), 0.96) })), id));
-  side.append(qrs, el('div', { className: 'big' }, done, again));
+  const filters = side.querySelector('.filters');
+  side.append(qrs, ...(filters ? [filters] : []), el('div', { className: 'big' }, done, again));
   const q = await api.qr(saved.token); check(id);
   if (q?.img) {
     if (q.wifi) qrs.append(el('div', {}, el('img', { src: q.wifi, alt: '' }), '1. Entra nel Wi-Fi'));
-    qrs.append(el('div', {}, el('img', { src: q.img, alt: '' }), q.wifi ? '2. Scarica sul telefono' : 'Inquadra e scarica'));
+    qrs.append(el('div', {}, el('img', { src: q.img, alt: '' }), q.wifi ? '2. ' + C.qrText : C.qrText));
     qrs.dataset.url = q.url;
   } else if (q?.error) qrs.append(el('p', { textContent: 'QR non disponibile: ' + q.error }));
   show('solid', el('div', { className: 'review' }, out, side));
@@ -347,7 +363,7 @@ function printBox(get, id) {
   const set = (d) => { n = Math.max(1, Math.min(C.maxCopies, n + d)); o.textContent = n; backHome(C.reviewSeconds); };
   return el('div', { className: 'big step' }, ...(C.maxCopies > 1 ? [btn('−', () => set(-1), 'sec'), o, btn('+', () => set(1), 'sec')] : []), go);
 }
-function thanks(id) { if (id !== run) return; run++; show('solid', el('h1', { textContent: 'Grazie!' })); backHome(2.5); }
+function thanks(id) { if (id !== run) return; run++; show('solid', el('h1', { textContent: C.thanksText || 'Grazie!' })); backHome(2.5); }
 
 const eventUrl = (f) => 'booth://event/' + f.split('/').map(encodeURIComponent).join('/');
 const mediaEl = (f) => (/\.(mp4|webm)$/.test(f) ? el('video', { src: eventUrl(f), muted: true, preload: 'metadata' }) : el('img', { src: eventUrl(f), loading: 'lazy' }));
@@ -364,7 +380,7 @@ async function openShot(s) {
   if (m.tagName === 'VIDEO') Object.assign(m, { autoplay: true, loop: true, muted: false });
   const side = el('div', { className: 'side' }), q = await api.qr(s.token);
   if (id !== run) return;
-  if (q?.img) side.append(el('div', { className: 'qrs' }, ...(q.wifi ? [el('div', {}, el('img', { src: q.wifi, alt: '' }), '1. Entra nel Wi-Fi')] : []), el('div', {}, el('img', { src: q.img, alt: '' }), q.wifi ? '2. Scarica sul telefono' : 'Inquadra e scarica')));
+  if (q?.img) side.append(el('div', { className: 'qrs' }, ...(q.wifi ? [el('div', {}, el('img', { src: q.wifi, alt: '' }), '1. Entra nel Wi-Fi')] : []), el('div', {}, el('img', { src: q.img, alt: '' }), q.wifi ? '2. ' + C.qrText : C.qrText)));
   if (s.type === 'photo' && C.printOn) side.append(printBox(async () => {
     const im = await image(eventUrl(s.files[0])); let c = canvas(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0);
     if (c.width * 2 < c.height) { const d = canvas(c.width * 2, c.height), g = d.getContext('2d'); g.drawImage(c, 0, 0); g.drawImage(c, c.width, 0); c = d; }
@@ -496,9 +512,12 @@ async function drawSheet() {
   const shot = treat(sample, 1200);
   [bdId, bdImg] = old;
   const o = await compose(l, [shot], C);
-  $('#sheet').replaceChildren(o.print);
+  $('#sheet').replaceChildren(C.printOn ? o.print : o.share);
 }
 const previewBackdrop = () => setBackdrop(C.chroma && tab === 'verde' ? 'bosco' : null);
+
+const themePics = {}, thumbShot = canvas(600, 400);
+{ const g = thumbShot.getContext('2d'); g.fillStyle = '#cfd6da'; g.fillRect(0, 0, 600, 400); }
 
 const TABS = {
   evento: ['Evento', async () => [...head('Evento', 'Ogni evento ha la sua cartella con foto, GIF, video e originali.'),
@@ -534,12 +553,19 @@ const TABS = {
     for (const [k, l] of Object.entries(layoutsOf(C))) lay.append(el('button', { className: 'pick' + (C.layouts.includes(k) ? ' on' : ''), onclick: () => {
       const has = C.layouts.includes(k); if (has && C.layouts.length === 1) return toast('Serve almeno un formato');
       const v = has ? C.layouts.filter((x) => x !== k) : [...C.layouts, k]; layoutShown = has ? 0 : v.length - 1; set('layouts', v, { redraw: true });
-    } }, thumb((await compose(k, [], C)).print, 240), l.label));
-    const themes = el('div', { className: 'row' }, ...Object.entries(THEMES).map(([k, t]) => { const s = el('div', { className: 'sw', textContent: 'Aa' }); s.style.cssText = `background:${t.bg};color:${t.ink}`; return el('button', { className: 'pick' + (C.theme === k ? ' on' : ''), onclick: () => { const { label, ...v } = t; for (const [a, b] of Object.entries(v)) { C[a] = b; pending[a] = b; } set('theme', k, { redraw: true }); applyTheme(); } }, s, t.label); }));
-    return [...head('Grafica', 'Scegli uno o più formati: se sono più di uno, decide l\'ospite.'), row('Formati', lay),
-      row('Modelli tuoi', el('div', { className: 'row' }, btn('Crea un modello', () => editLayout(), 'btn'), ...C.custom.map((l) => btn('Modifica ' + l.label, () => editLayout(l), 'btn'))), 'Disegni tu dove vanno le foto e la scritta.'), row('Tema', themes),
-      row('Colore sfondo', color('bg')), row('Colore scritte', color('ink')), row('Colore dettagli', color('accent')),
-      row('Carattere del titolo', select('font', [['Pacifico', 'Pacifico'], ['Playfair', 'Playfair Display'], ['Bricolage', 'Bricolage']])), row('Decorazioni', tick2('decor')),
+    } }, thumb((await compose(k, [], C))[C.printOn ? 'print' : 'share'], 240), l.label));
+    await fonts();
+    for (const [k, t] of Object.entries(THEMES)) themePics[k] = thumb((await compose('singola', [thumbShot], { ...C, ...t, theme: k, logo: '', background: '', overlayL: '' })).print, 240);
+    const themes = el('div', { className: 'row' }, ...Object.entries(THEMES).map(([k, t]) => { const s = el('div', { className: 'sw', textContent: 'Aa' }); s.replaceChildren(themePics[k] || 'Aa'); return el('button', { className: 'pick' + (C.theme === k ? ' on' : ''), onclick: () => { const { label, ...v } = t; for (const [a, b] of Object.entries(v)) { C[a] = b; pending[a] = b; } set('theme', k, { redraw: true }); applyTheme(); } }, s, t.label); }));
+    return [...head('Grafica', 'Parti da un tema, poi cambia quello che vuoi. A destra vedi subito il risultato.'), row('Tema', themes),
+      row('Titolo', text('eventName')), row('Seconda riga', text('eventSub')), row('Scrivi la data', tick2('date')),
+      row('Carattere del titolo', select('font', Object.entries(FONTS).map(([k, f]) => [k, f[0]]))), row('Grandezza del titolo', range('titleSize', 50, 130)),
+      row('Decorazione', select('decor', Object.entries(DECOR))),
+      row('Colore sfondo', color('bg')), row('Colore scritte', color('ink')), row('Colore dettagli', color('accent')), row('Colore rami e abeti', color('deco'), 'Vale anche per una parte di coriandoli e fuochi.'),
+      row('Bordo delle foto', range('border', 0, 24), 'Tutto a sinistra: nessun bordo.'), row('Angoli tondi', tick2('round')),
+      row('Frase iniziale', text('homeText'), 'Sotto il titolo, sulla schermata iniziale. Vuota: non compare.'), row('Frase sotto il QR', text('qrText')), row('Saluto finale', text('thanksText')),
+      row('Formati', lay, 'Scegli uno o più formati: se sono più di uno, decide l\'ospite.'),
+      row('Modelli tuoi', el('div', { className: 'row' }, btn('Crea un modello', () => editLayout(), 'btn'), ...C.custom.map((l) => btn('Modifica ' + l.label, () => editLayout(l), 'btn'))), 'Disegni tu dove vanno le foto e la scritta.'),
       row('Logo', imgPick('logo')), row('Immagine di sfondo', imgPick('background')),
       row('Cornice orizzontale', imgPick('overlayL'), 'PNG trasparente 1800 x 1200, sopra le foto.'), row('Cornice verticale e strisce', imgPick('overlayP'), 'PNG trasparente 1200 x 1800.')];
   }],
