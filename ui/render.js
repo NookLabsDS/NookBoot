@@ -1,6 +1,7 @@
 // Grafica: modelli di stampa, temi, sfondi, filtri e sfondo verde.
 import { back, front, onSnow, rng } from './decor.js';
 export { DECOR, scene } from './decor.js';
+import { stockUrl, stockItem } from './stock.js';
 
 const T = (label, bg, ink, accent, deco, font, decor, border = 6, round = false) => ({ label, bg, ink, accent, deco, font, decor, border, round });
 export const THEMES = {
@@ -27,8 +28,18 @@ export const LAYOUTS = {
   piena: { label: 'A tutta pagina', w: 1800, h: 1200, photos: [r(0, 0, 1800, 1200)], text: r(80, 960, 1640, 200), over: true },
 };
 
+// Con una cornice le foto stanno nella sua apertura: una sola la riempie, di più si dividono lo spazio
+function inHole(L, n) {
+  const b = L.hole;
+  L.over = false; L.shade = n === 1;
+  if (n === 1) { L.photos = [{ ...b }]; return; }
+  const p = Math.round(Math.min(b.w, b.h) * 0.07), box = { strip: false, w: Math.round(b.w - 2 * p + 120), h: Math.round(b.h - 2 * p + 120 - (L.text ? b.h * 0.17 : 0)), text: null };
+  arrange(box, n);
+  L.photos = box.photos.map((f) => ({ ...f, x: f.x + b.x + p - 60, y: f.y + b.y + p - 60 }));
+}
 // Dispone n foto nello spazio sopra la scritta
 export function arrange(L, n) {
+  if (L.hole) return inHole(L, n);
   const W = L.strip ? L.w / 2 : L.w, m = L.strip ? 40 : 60, gap = L.strip ? 20 : 24;
   const H = (L.text && L.text.y > L.h * 0.5 ? L.text.y - 20 : L.h - m) - m, w0 = W - 2 * m;
   let best = null;
@@ -82,7 +93,8 @@ export async function image(src) {
   if (!cache.has(src)) cache.set(src, new Promise((res) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }));
   return cache.get(src);
 }
-export const assetUrl = (n) => 'booth://asset/' + encodeURIComponent(n);
+// w e h servono alle immagini della raccolta, che hanno una versione per ogni formato
+export const assetUrl = (n, w, h) => (n.startsWith('stock:') ? stockUrl(n, w, h) : 'booth://asset/' + encodeURIComponent(n));
 
 const size = (s) => [s.videoWidth || s.naturalWidth || s.width, s.videoHeight || s.naturalHeight || s.height];
 export function cover(g, src, b) {
@@ -119,6 +131,12 @@ async function caption(g, b, c, over, H) {
   const plain = !over || snow || c.decor === 'maglione';
   g.fillStyle = snow ? c.bg : plain ? c.ink : '#fff';
   if (!plain) { g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 24; }
+  else if (c.photoBg) { // su un'immagine un alone del tono opposto stacca le lettere
+    const n = parseInt(c.ink.slice(1), 16), light = (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 > 140;
+    g.save(); g.filter = `blur(${Math.round(b.h * 0.13)}px)`; g.globalAlpha = 0.62; g.fillStyle = light ? '#000' : '#fff';
+    const m = Math.min(b.w * 0.94, b.h * 5); g.fillRect(b.x + (b.w - m) / 2, b.y + b.h * 0.12, m, b.h * 0.76); g.restore();
+    g.shadowColor = light ? 'rgba(0,0,0,.85)' : 'rgba(255,255,255,.95)'; g.shadowBlur = 14;
+  }
   if (logo) {
     if (tall) { const h = b.h * 0.4; contain(g, logo, { x: b.x, y: b.y, w: b.w, h }); box = { x: b.x, y: b.y + h, w: b.w, h: b.h - h }; } else {
       const w = Math.min(b.w * 0.2, b.h * 1.8); contain(g, logo, { x: b.x, y: b.y + 8, w, h: b.h - 16 });
@@ -134,7 +152,7 @@ async function caption(g, b, c, over, H) {
   let y = box.y + (box.h - total) / 2 + ts * 0.72;
   g.fillText(c.eventName, cx, y);
   y += ts * 0.73 + subS * 0.66;
-  if (snow) g.fillStyle = c.accent; else if (plain && ['natale', 'luci', 'capodanno'].includes(c.theme)) g.fillStyle = c.accent;
+  if (snow) g.fillStyle = c.accent; else if (plain && (c.photoBg || ['natale', 'luci', 'capodanno'].includes(c.theme))) g.fillStyle = c.accent;
   for (const l of lines) { fit(g, l, 600, 'Bricolage', subS, box.w); g.fillText(l, cx, y); y += subS * 1.35; }
   g.restore();
 }
@@ -154,7 +172,7 @@ export async function compose(layoutId, shots, base, filter = 'nessuno') {
   g.scale(k, k);
   g.fillStyle = c.bg;
   g.fillRect(0, 0, W, H);
-  const bg = c.background && (await image(assetUrl(c.background)));
+  const bg = c.background && (await image(assetUrl(c.background, W, H)));
   if (bg) cover(g, bg, { x: 0, y: 0, w: W, h: H });
   else if (!L.over) back(g, W, H, c, L.text);
   L.photos.forEach((b, i) => {
@@ -165,10 +183,14 @@ export async function compose(layoutId, shots, base, filter = 'nessuno') {
     g.restore();
     if (c.border && !L.over) { g.lineWidth = c.border * (W < 1000 ? 0.8 : 1.3); g.strokeStyle = c.ink; shape(); g.stroke(); }
   });
+  if (L.shade && L.text && L.photos[0]) { // ombra in fondo alla foto, per leggere la scritta
+    const b = L.photos[0], y = L.text.y - H * 0.06, end = b.y + b.h, gr = g.createLinearGradient(0, y, 0, end);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.68)'); g.fillStyle = gr; g.fillRect(b.x, y, b.w, Math.max(0, end - y));
+  }
   // La cornice del modello sta sotto la scritta e il logo, così restano leggibili
-  const mine = own.overlay && (await image(assetUrl(own.overlay)));
+  const mine = own.overlay && (await image(assetUrl(own.overlay, W, H)));
   if (mine) g.drawImage(mine, 0, 0, L.strip && mine.naturalWidth / mine.naturalHeight > 0.5 ? L.w : W, H);
-  await dress(g, W, H, c, L.text, L.over);
+  await dress(g, W, H, { ...c, photoBg: !!bg }, L.text, L.over, L.shade);
   if (logo) contain(g, logo, L.logoBox);
   const ov = own.overlay !== undefined ? '' : L.w > L.h ? c.overlayL : c.overlayP;
   const ovi = ov && (await image(assetUrl(ov)));
@@ -182,14 +204,14 @@ export async function compose(layoutId, shots, base, filter = 'nessuno') {
 }
 
 // Decorazioni e scritte sopra le foto
-async function dress(g, W, H, c, box, full) {
+async function dress(g, W, H, c, box, full, shade) {
   if (full && box && !['bosco', 'maglione'].includes(c.decor)) {
     const y = box.y - H * 0.1, gr = g.createLinearGradient(0, y, 0, H);
     gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.62)');
     g.fillStyle = gr; g.fillRect(0, y, W, H - y);
   }
   front(g, W, H, c, box, full);
-  if (box) await caption(g, box, c, full, H);
+  if (box) await caption(g, box, c, full || shade, H);
 }
 
 // La stampante riceve sempre il foglio in verticale
@@ -255,7 +277,7 @@ const SCENES = {
 };
 const drawn = new Map();
 export function backdrops(c) {
-  return [...Object.entries(SCENES).map(([id, [label]]) => ({ id, label })), ...c.backdrops.map((f, i) => ({ id: 'f:' + f, label: 'Sfondo ' + (i + 1) }))];
+  return [...Object.entries(SCENES).map(([id, [label]]) => ({ id, label })), ...c.backdrops.map((f, i) => ({ id: 'f:' + f, label: stockItem(f)?.label || 'Sfondo ' + (i + 1) }))];
 }
 export async function backdrop(id) {
   if (!id) return null;

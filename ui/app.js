@@ -1,3 +1,4 @@
+import { STOCK, stockUrl, stockItem, formOf } from './stock.js';
 import { arrange, holes, THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, frame, scene, family, fonts, backdrops, backdrop, Chroma } from './render.js';
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 
@@ -143,12 +144,21 @@ function applyTheme() {
 const deco = $('#deco');
 function decorate(mode) {
   const kind = mode === 'home' ? 'home' : mode === 'solid' ? 'solid' : '';
-  deco.hidden = !kind || C.decor === 'nessuna';
+  const photo = kind === 'solid' && C.background;
+  deco.hidden = !kind || (C.decor === 'nessuna' && !photo);
   if (deco.hidden) return;
-  const w = innerWidth, h = innerHeight, key = [kind, w, h, C.bg, C.ink, C.accent, C.deco, C.decor].join();
+  const w = innerWidth, h = innerHeight, key = [kind, w, h, C.bg, C.ink, C.accent, C.deco, C.decor, C.background].join();
   if (deco.dataset.key === key) return;
   deco.dataset.key = key; deco.width = w; deco.height = h;
-  scene(deco.getContext('2d'), w, h, C, kind === 'home');
+  const g = deco.getContext('2d');
+  scene(g, w, h, C, kind === 'home');
+  if (photo) image(assetUrl(C.background, w, h)).then((im) => { // lo sfondo scelto, velato al centro dove stanno scritte e QR
+    if (!im || deco.dataset.key !== key) return;
+    cover(g, im, { x: 0, y: 0, w, h });
+    const v = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    v.addColorStop(0, C.bg + 'e6'); v.addColorStop(0.7, C.bg + 'c8'); v.addColorStop(1, C.bg + '30');
+    g.save(); g.translate(w / 2, h / 2); g.scale(w * 0.62, h * 0.66); g.fillStyle = C.bg + '30'; g.fillRect(-1, -1, 2, 2); g.fillStyle = v; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
+  });
 }
 addEventListener('resize', () => { if (inGuest) decorate(guest.className); });
 
@@ -499,7 +509,23 @@ const range = (k, min, max) => el('input', { type: 'range', min, max, value: C[k
 const color = (k) => el('input', { type: 'color', value: C[k], oninput: (e) => { set(k, e.target.value); } });
 const select = (k, opts, after) => { const s = el('select', { onchange: async (e) => { set(k, e.target.value); await flush(); after?.(); } }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t }))); s.value = C[k]; if (s.selectedIndex < 0) s.selectedIndex = 0; return s; };
 const imgPick = (k) => el('div', { className: 'row' }, C[k] ? el('img', { src: assetUrl(C[k]), style: 'height:46px;max-width:120px;object-fit:contain' }) : null,
-  btn(C[k] ? 'Cambia' : 'Scegli immagine', async () => { const f = await api.pickImage(); if (f) set(k, f, { redraw: true }); }, 'btn'), C[k] ? btn('Togli', () => set(k, '', { redraw: true }), 'btn') : null);
+  btn(C[k] ? 'Cambia' : 'Scegli immagine', async () => {
+    const f = await pickBg(k); if (!f) return;
+    const it = k === 'background' && stockItem(f);
+    if (it) { set('bg', it.bg); set('ink', it.ink); set('accent', it.accent); set('decor', 'nessuna'); }
+    set(k, f, { redraw: true });
+  }, 'btn'), C[k] ? btn('Togli', () => set(k, '', { redraw: true }), 'btn') : null);
+// Raccolta a schermo: si sceglie con un tocco, senza cercare file
+function choosePic(kind, title, w, h) {
+  return new Promise((res) => {
+    const box = $('#picker'), end = (v) => { box.hidden = true; box.replaceChildren(); res(v); };
+    box.replaceChildren(el('h1', { textContent: title }), el('div', { className: 'row stock' }, ...Object.entries(STOCK[kind]).map(([id, it]) =>
+      el('button', { className: 'pick', onclick: () => end(`stock:${kind}/${id}`) }, el('img', { src: stockUrl(`stock:${kind}/${id}`, w, h, true), alt: '' }), it.label))),
+    el('div', { className: 'row' }, btn('Usa un\'immagine del PC', async () => { const f = await api.pickImage(); if (f) end(f); }, 'btn'), btn('Annulla', () => end(''), 'btn')));
+    box.hidden = false;
+  });
+}
+const pickBg = async (k, w, h) => (k === 'background' ? choosePic('sfondi', 'Scegli uno sfondo', w, h) : api.pickImage());
 const head = (t, l) => [el('h1', { textContent: t }), el('p', { className: 'lead', textContent: l })];
 
 let sheetT, layoutShown = 0;
@@ -583,7 +609,7 @@ const TABS = {
     return [...head('Sfondo verde', 'Serve un telo verde o blu, teso e illuminato in modo uniforme. L\'anteprima a destra mostra il risultato.'),
       row('Attivo', tick2('chroma', previewBackdrop)), row('Colore del telo', el('div', { className: 'row' }, color('keyColor'), pickKey)),
       row('Tolleranza', range('keyTol', 5, 90), 'Alzala se resta del verde, abbassala se spariscono pezzi di persona.'), row('Morbidezza bordi', range('keySoft', 1, 50)),
-      row('Sfondi', el('div', {}, box, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Aggiungi un\'immagine', async () => { const f = await api.pickImage(); if (f) set('backdrops', [...C.backdrops, f], { redraw: true }); }, 'btn'))))];
+      row('Sfondi', el('div', {}, box, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Aggiungi un\'immagine', async () => { const f = await choosePic('sfondi', 'Scegli uno sfondo'); if (f) set('backdrops', [...C.backdrops, f], { redraw: true }); }, 'btn'))))];
   }],
   stampa: ['Stampa', async () => {
     const pr = await api.printers().catch(() => []);
@@ -665,12 +691,19 @@ function editLayout(id) {
     }));
   }
   const redo = () => { fields(); draw(); changed(); };
-  const textBox = () => (L.strip ? { x: 40, y: 1440, w: 520, h: 320 } : L.w > L.h ? { x: 60, y: 990, w: 1680, h: 190 } : { x: 60, y: 1460, w: 1080, h: 290 });
-  const setForm = (k) => {
+  const textBox = () => (L.hole ? { x: Math.round(L.hole.x + L.hole.w * 0.06), y: Math.round(L.hole.y + L.hole.h * 0.8), w: Math.round(L.hole.w * 0.88), h: Math.round(L.hole.h * 0.17) } : L.strip ? { x: 40, y: 1440, w: 520, h: 320 } : L.w > L.h ? { x: 60, y: 990, w: 1680, h: 190 } : { x: 60, y: 1460, w: 1080, h: 290 });
+  const noFrame = () => { delete L.hole; delete L.shade; };
+  const setForm = async (k) => {
+    const fr = st.overlay, it = fr && stockItem(fr), n = L.photos.length;
     [, L.w, L.h] = FORMS[k]; if (k === 's') L.strip = true; else delete L.strip;
+    if (fr) {
+      noFrame();
+      if (it?.forms.includes(k)) { await frameIn(fr, n); return redo(); }
+      delete st.overlay; toast('Ho tolto la cornice: non c\'è per questo formato'); looks();
+    }
     if (L.text) L.text = textBox();
     if (L.logoBox) L.logoBox = logoBox();
-    sel = 0; arrange(L, Math.min(L.photos.length, maxN())); redo();
+    sel = 0; arrange(L, Math.min(n, maxN())); redo();
   };
   const maxN = () => (L.strip ? 5 : 8);
   const logoBox = () => ({ x: ew() - (L.strip ? 180 : 340), y: 40, w: L.strip ? 140 : 300, h: L.strip ? 100 : 200 });
@@ -687,27 +720,37 @@ function editLayout(id) {
     form.replaceChildren(
       row('Nome', el('input', { type: 'text', maxLength: 30, value: L.label, oninput: (e) => { L.label = e.target.value; editing = save; } })),
       row('Formato', shape),
-      row('Quante foto', el('div', { className: 'row' }, btn('−', () => count(-1), 'btn pm'), el('output', { className: 'n', textContent: L.photos.length }), btn('+', () => count(1), 'btn pm'), btn('Rimetti in ordine', () => count(0), 'btn'), btn('A tutta pagina', () => { L.photos = [{ x: 0, y: 0, w: ew(), h: L.h }]; L.over = true; sel = 0; redo(); }, 'btn'))),
+      row('Quante foto', el('div', { className: 'row' }, btn('−', () => count(-1), 'btn pm'), el('output', { className: 'n', textContent: L.photos.length }), btn('+', () => count(1), 'btn pm'), btn('Rimetti in ordine', () => count(0), 'btn'), btn('A tutta pagina', () => { if (L.hole) return count(1 - L.photos.length); L.photos = [{ x: 0, y: 0, w: ew(), h: L.h }]; L.over = true; sel = 0; redo(); }, 'btn'))),
       row('Scritta', el('input', { type: 'checkbox', checked: !!L.text, onchange: (e) => { L.text = e.target.checked ? textBox() : null; sel = 0; draw(); changed(); } }), 'Titolo, seconda riga e data. Toglila se la tua cornice ha già il testo.'));
   }
   // Aspetto solo di questo modello
   const put = (k, v, again) => { st[k] = v; changed(); if (again) { looks(); draw(); } };
   const img = (k, after) => {
     const now = k === 'overlay' ? st.overlay : val(k);
-    return el('div', { className: 'row' }, now ? el('img', { src: assetUrl(now), style: 'height:46px;max-width:120px;object-fit:contain' }) : null,
-      btn(now ? 'Cambia' : 'Scegli immagine', async () => { const n = await api.pickImage(); if (!n) return; st[k] = n; await after?.(n); changed(); fields(); looks(); draw(); }, 'btn'),
-      now ? btn('Togli', () => put(k, '', true), 'btn') : null);
+    return el('div', { className: 'row' }, now ? el('img', { src: assetUrl(now, ew(), L.h), style: 'height:46px;max-width:120px;object-fit:contain' }) : null,
+      btn(now ? 'Cambia' : 'Scegli immagine', async () => { const n = k === 'overlay' ? await choosePic('cornici', 'Scegli una cornice', L.strip ? 2 : ew(), L.strip ? 3 : L.h) : await pickBg(k, ew(), L.h); if (!n) return; st[k] = n; await after?.(n); changed(); fields(); looks(); draw(); }, 'btn'),
+      now ? btn('Togli', () => {
+        if (k === 'overlay') { const n = L.photos.length; delete st.overlay; noFrame(); if (L.text) L.text = textBox(); arrange(L, n); fields(); looks(); draw(); return changed(); }
+        put(k, '', true);
+      }, 'btn') : null);
   };
-  const frameIn = async (n) => {
-    const h = await holes(assetUrl(n));
+  const bgIn = (n) => { const it = stockItem(n); if (it) Object.assign(st, { ink: it.ink, accent: it.accent, decor: 'nessuna' }); };
+  const frameIn = async (n, keep = L.photos.length) => {
+    const it = stockItem(n);
+    if (it && L.strip) { [, L.w, L.h] = FORMS.v; delete L.strip; }
+    const h = await holes(assetUrl(n, ew(), L.h));
+    noFrame();
+    if (it) st.bg = it.bg;
     st.decor = 'nessuna'; st.border = 0; st.round = false;
     if (!h) return;
     if (!h.list.length) return toast('Questa immagine non ha parti trasparenti: copre le foto. Usala come sfondo, oppure scegli un PNG trasparente.', 9000);
     [, L.w, L.h] = FORMS[h.ratio < 0.5 ? 's' : h.ratio > 1 ? 'o' : 'v']; if (h.ratio < 0.5) L.strip = true; else delete L.strip;
     L.over = false; sel = 0;
     L.photos = h.list.map((b) => ({ x: Math.round(b.x * ew()), y: Math.round(b.y * L.h), w: Math.round(b.w * ew()), h: Math.round(b.h * L.h) }));
+    if (L.photos.length === 1) L.hole = { ...L.photos[0] };
     if (L.text) L.text = textBox();
     if (L.logoBox) L.logoBox = logoBox();
+    if (L.hole) { arrange(L, Math.min(keep, maxN())); return toast('Cornice inserita: le foto vanno nella sua apertura'); }
     toast(h.list.length === 1 ? 'Cornice inserita: la foto va nella parte trasparente' : `Cornice inserita: ${h.list.length} foto messe nelle parti trasparenti`);
   };
   function looks() {
@@ -723,8 +766,8 @@ function editLayout(id) {
     theme.value = st.theme || '';
     look.replaceChildren(el('h1', { textContent: 'Aspetto di questo modello', style: 'font-size:20px;margin-top:26px' }),
       row('Tema', theme, 'Quello che cambi qui vale solo per questo modello.'),
-      row('Immagine di sfondo', img('background'), 'Riempie il foglio, dietro alle foto.'), row('Colore sfondo', col('bg')),
-      row('Cornice', img('overlay', frameIn), 'PNG con le parti trasparenti: le foto ci vanno da sole. Misure: 1800 x 1200, 1200 x 1800, oppure 600 x 1800 per la striscia.'),
+      row('Immagine di sfondo', img('background', bgIn), 'Riempie il foglio, dietro alle foto.'), row('Colore sfondo', col('bg')),
+      row('Cornice', img('overlay', frameIn), 'Le foto vanno da sole nell\'apertura. Va bene anche un tuo PNG con le parti trasparenti.'),
       row('Logo', img('logo', () => { L.logoBox ||= logoBox(); sel = 'logo'; }), 'Poi trascinalo sul foglio dove vuoi.'),
       row('Decorazione', pick('decor', Object.entries(DECOR))),
       row('Bordo delle foto', el('input', { type: 'range', min: 0, max: 24, value: val('border'), oninput: (e) => put('border', +e.target.value) })),

@@ -63,6 +63,8 @@ ol{max-width:62ch;padding-left:22px}ol li{margin:0 0 9px}
 .shots figcaption button{background:none;color:#ff9b8c;padding:12px 6px;font-size:15px}
 #toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#fff;color:#111;padding:14px 22px;border-radius:10px;font-weight:600;max-width:80vw;opacity:0;pointer-events:none;transition:.2s;z-index:50}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+#picker{position:fixed;inset:0;background:var(--night);z-index:30;padding:26px 34px;overflow:auto}#picker h1{margin:0 0 16px;font-size:28px}
+.stock{margin-bottom:22px}.stock .pick{width:200px;font-size:17px}.stock .pick img{height:170px}
 
 /* tastiera a schermo */
 #osk{position:fixed;left:0;right:0;bottom:0;height:46vh;background:#050b18;border-top:1px solid var(--line);padding:1vh;display:flex;flex-direction:column;gap:.8vh;z-index:40;touch-action:none}
