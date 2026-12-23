@@ -1,7 +1,7 @@
 // Grafica: modelli di stampa, temi, sfondi, filtri e sfondo verde.
 import { back, front, onSnow, rng } from './decor.js';
 export { DECOR, scene } from './decor.js';
-import { stockUrl, stockItem } from './stock.js';
+import { STOCK, stockUrl, stockItem } from './stock.js';
 
 const T = (label, bg, ink, accent, deco, font, decor, border = 6, round = false) => ({ label, bg, ink, accent, deco, font, decor, border, round });
 export const THEMES = {
@@ -249,7 +249,7 @@ function tree(g, x, y, s, col, snow) {
   }
 }
 const SCENES = {
-  bosco: ['Bosco innevato', (g, w, h) => {
+  bosco: ['Bosco disegnato', (g, w, h) => {
     vgrad(g, w, h, [[0, '#7fa9c9'], [0.55, '#e4d9d6'], [1, '#fff']]);
     hill(g, w, h, h * 0.5, 50, '#b9cedd', 5); const q = rng(9);
     for (let i = 0; i < 26; i++) tree(g, q() * w, h * 0.66 + q() * 40, 170 + q() * 130, '#5f8794', '#dbe8ee');
@@ -277,7 +277,8 @@ const SCENES = {
 };
 const drawn = new Map();
 export function backdrops(c) {
-  return [...Object.entries(SCENES).map(([id, [label]]) => ({ id, label })), ...c.backdrops.map((f, i) => ({ id: 'f:' + f, label: stockItem(f)?.label || 'Sfondo ' + (i + 1) }))];
+  return [...Object.entries(SCENES).map(([id, [label]]) => ({ id, label })), ...Object.entries(STOCK.sfondi).map(([id, it]) => ({ id: 'f:stock:sfondi/' + id, label: it.label })),
+    ...c.backdrops.filter((f) => !stockItem(f)).map((f, i) => ({ id: 'f:' + f, label: 'Sfondo ' + (i + 1), own: true }))];
 }
 export async function backdrop(id) {
   if (!id) return null;

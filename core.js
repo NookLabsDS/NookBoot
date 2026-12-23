@@ -22,7 +22,7 @@ const DEFAULTS = {
   theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', deco: '#2f7a4f', font: 'Pacifico', titleSize: 100, decor: 'ghirlanda', border: 6, round: false,
   homeText: 'Scegli, sorridi e porta la foto sul telefono', qrText: 'Inquadra e scarica', thanksText: 'Grazie!',
   logo: '', background: '', overlayL: '', overlayP: '',
-  chroma: false, keyAuto: true, bdGuest: true, bdFixed: 'bosco', keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
+  chroma: false, keyAuto: true, bdGuest: true, bdFixed: 'bosco', bdOff: [], keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
   printOn: true, printer: '', paper: '10x15', printV: 2, autoPrint: false, maxCopies: 3, zoom: 100,
   repo: 'NookLabsDS/NookBoot',
   shareOn: true, sharePort: 8095, shareIp: '', wifiName: '', wifiPass: '',

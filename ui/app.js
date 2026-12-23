@@ -174,7 +174,7 @@ function home() {
 async function choose(title, items, id) {
   return new Promise((res, rej) => {
     show('solid', el('h2', { textContent: title }),
-      el('div', { className: 'cards' + (items.length > 3 ? ' many' : '') }, ...items.map((it) => el('button', { onclick: () => res(it.id) }, it.pic, it.label))),
+      el('div', { className: 'cards' + (items.length > 8 ? ' lots' : items.length > 3 ? ' many' : '') }, ...items.map((it) => el('button', { onclick: () => res(it.id) }, it.pic, it.label))),
       btn('Annulla', home, 'link'));
     keyStart = () => res(items[0].id);
     backHome(45);
@@ -194,8 +194,8 @@ async function begin(mode) {
     if (C.chroma && !C.bdGuest) { await setBackdrop(C.bdFixed); if (!bdImg) await setBackdrop('bosco'); check(id); }
     else if (C.chroma) {
       const items = [];
-      for (const b of backdrops(C)) { const im = await backdrop(b.id); if (im) items.push({ id: b.id, label: b.label, pic: thumb(im, 420) }); }
-      check(id); await setBackdrop(await choose('Dove vuoi essere?', items, id)); check(id);
+      for (const b of backdrops(C).filter((x) => !C.bdOff.includes(x.id))) { const im = await backdrop(b.id).catch(() => null); if (im) items.push({ id: b.id, label: b.label, pic: thumb(im, 420) }); }
+      check(id); await setBackdrop(items.length > 1 ? await choose('Dove vuoi essere?', items, id) : items[0]?.id || 'bosco'); check(id);
     }
     if (!live.src) throw new Error('La macchina fotografica non è pronta');
     frameGif = await frame(GW, GH, C); check(id);
@@ -596,9 +596,10 @@ const TABS = {
   }],
   verde: ['Sfondo verde', async () => {
     const box = el('div', { className: 'row' });
-    for (const b of backdrops(C)) { const im = await backdrop(b.id); if (!im) continue; box.append(el('div', { className: 'model' },
+    for (const b of backdrops(C)) { const im = await backdrop(b.id).catch(() => null); if (!im) continue; const off = C.bdOff.includes(b.id); box.append(el('div', { className: 'model' + (off ? ' off' : '') },
       el('button', { className: 'pick' + (C.bdFixed === b.id ? ' on' : ''), onclick: () => { set('chroma', true); set('bdFixed', b.id, { redraw: true }); } }, thumb(im, 240), b.label),
-      b.id.startsWith('f:') ? btn('Togli', () => set('backdrops', C.backdrops.filter((f) => 'f:' + f !== b.id), { redraw: true }), 'btn') : null)); }
+      b.own ? btn('Togli', () => set('backdrops', C.backdrops.filter((f) => 'f:' + f !== b.id), { redraw: true }), 'btn')
+        : btn(off ? 'Mostra' : 'Nascondi', () => set('bdOff', off ? C.bdOff.filter((x) => x !== b.id) : [...C.bdOff, b.id], { redraw: true }), 'btn'))); }
     const pickKey = btn('Prendi il colore dall\'anteprima', () => {
       toast('Tocca sul telo verde nell\'anteprima dal vivo'); const old = bdImg; bdImg = null; mini.style.cursor = 'crosshair';
       mini.addEventListener('click', (e) => {
@@ -613,7 +614,7 @@ const TABS = {
       ...(C.keyAuto ? [] : [row('Colore del telo', el('div', { className: 'row' }, color('keyColor'), pickKey))]),
       row('Tolleranza', range('keyTol', 5, 90), 'Alzala se resta del verde, abbassala se spariscono pezzi di persona.'), row('Morbidezza bordi', range('keySoft', 1, 50)),
       row('Gli ospiti scelgono lo sfondo', tick2('bdGuest'), 'Senza spunta si usa sempre lo sfondo toccato qui sotto.'),
-      row('Sfondi', el('div', {}, box, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Aggiungi un\'immagine', async () => { const f = await choosePic('sfondi', 'Scegli uno sfondo'); if (!f) return; if (!C.backdrops.includes(f)) set('backdrops', [...C.backdrops, f]); set('chroma', true); set('bdFixed', 'f:' + f, { redraw: true }); }, 'btn'))), 'Tocca uno sfondo per vederlo nell\'anteprima a destra.')];
+      row('Sfondi', el('div', {}, box, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Aggiungi un\'immagine', async () => { const f = await api.pickImage(); if (!f) return; if (!C.backdrops.includes(f)) set('backdrops', [...C.backdrops, f]); set('chroma', true); set('bdFixed', 'f:' + f, { redraw: true }); }, 'btn'))), 'Tocca uno sfondo per vederlo nell\'anteprima a destra. Nascondi lo toglie dalla scelta degli ospiti.')];
   }],
   stampa: ['Stampa', async () => {
     const pr = await api.printers().catch(() => []);
