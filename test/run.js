@@ -26,7 +26,7 @@ const get=(u,h={})=>new Promise((a,b)=>http.get(u,{headers:h},r=>{const p=[];r.o
   const u=await w.getAttribute('.qrs','data-url');const x=await get(u.replace('/s/','/f/')+'/0',{Range:'bytes=0-1'});console.log(m,x.s,x.h['content-type'],x.h['content-range']);
   if(m=='Video'){await w.click('text=Fine');await w.waitForSelector('.home',{timeout:9000})}else{await w.click('text=Fine');await w.waitForSelector('.home',{timeout:9000})}}
  await w.click('text=Guarda gli scatti');await w.waitForTimeout(900);await shot('21-galleria');await w.click('text=Indietro');
- for(let i=0;i<5;i++)await w.click('#corner');await w.waitForSelector('.pad');for(const k of '1234')await w.click(`.pad button:text-is("${k}")`);
+ await w.click('#exit');await w.waitForSelector('.pad');for(const k of '1234')await w.click(`.pad button:text-is("${k}")`);
  await w.waitForSelector('#operator:not([hidden])');console.log('uscita con PIN ok');await tab('Scatti');await shot('22-scatti');
  // tutti i formati + PDF
  const pdf=await w.evaluate(async()=>{const R=await import('./render.js');const C=(await booth.info()).cfg;const im=await R.backdrop('mare');const o={};for(const k in R.LAYOUTS){const c=(await R.compose(k,[im],C)).print;o[k]=c.toDataURL('image/jpeg',.8)}const c=(await R.compose('griglia',[im],C)).print;return{o,pdf:Array.from(new Uint8Array(await booth.printPdf(await R.jpg(R.toPortrait(c)))))}});
@@ -43,4 +43,4 @@ const get=(u,h={})=>new Promise((a,b)=>http.get(u,{headers:h},r=>{const p=[];r.o
   if(mode=='nolive'){await w.waitForTimeout(500);await w.click('#start');await w.click('#screen button:text-is("Foto")');await w.click('.cards button >> nth=1');await w.waitForSelector('.review, h2:has-text("Lo scatto non")',{timeout:60000}).catch(()=>{});await shot('32-staccata');console.log('macchina staccata:',await w.textContent('#toast'))}
  }
  await app.close();
-})().catch(e=>{console.error('FAIL',e.message);require('child_process').execSync('pkill -f fakedcc; pkill -f dist/electron; true');process.exit(1)});
+})().catch(e=>{console.error('FAIL',e.message);require('child_process').execSync('pkill -f [f]akedcc || true');process.exit(1)});
