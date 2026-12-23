@@ -2,6 +2,7 @@ import { STOCK, stockUrl, stockItem, formOf } from './stock.js';
 import { PHRASES, COUNT, SHOT, MUSIC, tickSound, shotSound, music, VOICES, italians, recorded, phrase, say, hush } from './sounds.js';
 import { arrange, holes, THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, frame, scene, family, fonts, backdrops, backdrop, Chroma } from './render.js';
 import { LOOK, READYMADE, snapshot } from './occasioni.js';
+import { EFFECTS, SLOTS, TOPICS, byTopic, drawEffects, effectIcon, Faces } from './effetti.js';
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -58,6 +59,20 @@ async function openSource() {
   return api.camStart();
 }
 
+// ============ effetti sul viso ============
+const faces = new Faces();
+let fxNow = [], fxHold = 0; // effetti addosso adesso
+(async () => { // cerca i visi per conto suo, senza rallentare l'immagine dal vivo
+  let seen = -1;
+  for (;;) {
+    const t = performance.now();
+    if (fxNow.length && faces.net && live.src && !frozen && t - fxHold > 250 && (source !== 'dslr' || seen !== live.stamp)) { seen = live.stamp; const [w, h] = dim(live.src); try { if (w) faces.live(live.src, w, h); } catch (e) { console.warn(e); faces.stumble(); } }
+    await sleep(Math.max(20, (performance.now() - t) * 0.6));
+  }
+})();
+const fxAllowed = () => Object.keys(EFFECTS).filter((k) => C.fxList.includes(k));
+const fxToggle = (list, id) => (list.includes(id) ? list.filter((k) => k !== id) : [...list.filter((k) => k !== '*' && EFFECTS[k].s !== EFFECTS[id].s), id]); // uno per parte del viso
+
 const chroma = new Chroma();
 let bdId = null, bdImg = null, frozen = false;
 async function setBackdrop(id) { bdId = id; bdImg = id ? await backdrop(id) : null; }
@@ -68,6 +83,12 @@ function treat(src, w, target, bg = bdImg) {
   const g = c.getContext('2d');
   const b = { x: 0, y: 0, w: c.width, h: c.height };
   if (C.chroma && bg) { cover(g, bg, b); cover(g, chroma.key(src, C, !target), b); } else cover(g, src, b);
+  if (fxNow.length && faces.net && src !== sample) {
+    const [w0, h0] = dim(src), k = Math.max(c.width / w0, c.height / h0), W = w0 * k, H = h0 * k;
+    let list = [];
+    try { if (target) list = faces.faces; else if (src === live.src) { fxHold = performance.now(); list = faces.live(src, w0, h0); } else list = faces.still(src, w0, h0); } catch (e) { console.error(e); faces.stumble(); }
+    g.save(); g.translate((c.width - W) / 2, (c.height - H) / 2); drawEffects(g, list, W, H, fxNow, C.fxList); g.restore();
+  }
   return c;
 }
 const stage = $('#stage'), mini = $('#miniLive');
@@ -101,7 +122,7 @@ const guest = $('#guest'), screen = $('#screen'), count = $('#count');
 let run = 0, idle, lastAct = 0, keyStart = null;
 const STOP = Symbol('stop');
 const check = (id) => { if (id !== run) throw STOP; };
-function show(mode, ...kids) { decorate(mode); homeStyle(mode); guest.className = mode === 'home' ? homeClass() : `${mode} shape-${C.homeShape}`; stage.className = (C.mirror ? 'mirror ' : '') + (mode === 'shooting' ? 'fit' : ''); screen.replaceChildren(...kids.filter(Boolean)); clearTimeout(idle); keyStart = null; }
+function show(mode, ...kids) { decorate(mode); homeStyle(mode); guest.className = mode === 'home' ? homeClass() : `${mode} shape-${C.homeShape}`; stage.className = (C.mirror ? 'mirror ' : '') + (mode === 'shooting' || mode === 'fx' ? 'fit' : ''); screen.replaceChildren(...kids.filter(Boolean)); clearTimeout(idle); keyStart = null; }
 const backHome = (s) => { clearTimeout(idle); idle = setTimeout(home, s * 1000); };
 const press = (b, fn) => { b.onpointerdown = (e) => { if (e.button <= 0) fn(); }; b.onclick = (e) => { if (!e.detail) fn(); }; return b; }; // risponde appena si tocca, anche se il dito scivola
 // Se la schermata cambia mentre il dito è ancora giù, il resto del tocco non deve finire su ciò che appare sotto.
@@ -198,7 +219,7 @@ function peekStart(box) {
 function peekStop() { if (!peek) return; peek = false; guest.hidden = true; document.body.insertBefore(guest, $('#picker')); }
 
 function home() {
-  run++; frozen = false; count.hidden = true; hush(); setBackdrop(null);
+  run++; frozen = false; count.hidden = true; hush(); setBackdrop(null); fxNow = [];
   const ms = Object.keys(MODES).filter((m) => C.modes[m]);
   show('home', ...homeKids(ms));
   if (ms.length) keyStart = () => begin(ms[0]);
@@ -211,6 +232,26 @@ async function choose(title, items, id) {
       btn('Annulla', home, 'link'));
     keyStart = () => res(items[0].id);
     backHome(45);
+    const w = setInterval(() => { if (id !== run) { clearInterval(w); rej(STOP); } }, 200);
+  });
+}
+
+// Gli ospiti si vedono con gli effetti addosso mentre li provano
+async function pickEffects(id) {
+  fxNow = [];
+  if (!C.fx || !fxAllowed().length) return;
+  try { await faces.load(); } catch (e) { console.error(e); return; } // senza riconoscimento si scatta normalmente
+  check(id);
+  if (!C.fxGuest) { fxNow = C.fxFixed.filter((k) => EFFECTS[k]); return; }
+  await new Promise((res, rej) => {
+    const items = [['', 'Niente', '✕'], ['*', 'A sorpresa', '?'], ...fxAllowed().map((k) => [k, EFFECTS[k].n])], strip = el('div', { className: 'fxs' });
+    const mark = () => strip.childNodes.forEach((b) => b.classList.toggle('on', b.dataset.k ? fxNow.includes(b.dataset.k) : !fxNow.length));
+    for (const [k, t, sign] of items) {
+      const b = el('button', { ariaLabel: t, onclick: () => { fxNow = !k ? [] : k === '*' ? (fxNow.includes('*') ? [] : ['*']) : fxToggle(fxNow, k); mark(); backHome(60); } }, sign ? el('b', { textContent: sign }) : effectIcon(k), el('span', { textContent: sign ? t : '' }));
+      b.dataset.k = k; strip.append(b);
+    }
+    show('fx', el('h2', { textContent: 'Vuoi un effetto?' }), strip, el('div', { className: 'big' }, btn('Annulla', home, 'sec'), btn('Pronti!', () => res())));
+    mark(); keyStart = () => res(); backHome(60);
     const w = setInterval(() => { if (id !== run) { clearInterval(w); rej(STOP); } }, 200);
   });
 }
@@ -232,6 +273,7 @@ async function begin(mode) {
     }
     if (!live.src) throw new Error('La macchina fotografica non è pronta');
     frameGif = await frame(GW, GH, C); check(id);
+    await pickEffects(id);
     if (mode === 'photo') await photoFlow(id, layout);
     else if (mode === 'video') await videoFlow(id);
     else await gifFlow(id, mode);
@@ -521,6 +563,7 @@ async function enter() {
   await setBackdrop(null);
   peekStop(); applyTheme(); inGuest = true; $('#operator').hidden = true; guest.hidden = false;
   await api.kiosk(true); home();
+  if (C.fx) faces.load().catch((e) => console.error(e));
 }
 async function leave() {
   guard();
@@ -799,6 +842,27 @@ const TABS = {
       row('Tolleranza', range('keyTol', 5, 90), 'Alzala se resta del verde, abbassala se spariscono pezzi di persona.'), row('Morbidezza bordi', range('keySoft', 1, 50)),
       row('Gli ospiti scelgono lo sfondo', tick2('bdGuest'), 'Senza spunta si usa sempre lo sfondo toccato qui sotto.'),
       row('Sfondi', el('div', {}, box, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Aggiungi un\'immagine', async () => { const f = await api.pickImage(); if (!f) return; if (!C.backdrops.includes(f)) set('backdrops', [...C.backdrops, f]); set('chroma', true); set('bdFixed', 'f:' + f, { redraw: true }); }, 'btn'))), 'Tocca uno sfondo per vederlo nell\'anteprima a destra. Nascondi lo toglie dalla scelta degli ospiti.')];
+  }],
+  effetti: ['Effetti', async () => {
+    let bad = ''; try { await faces.load(); } catch (e) { console.error(e); bad = 'Il riconoscimento del viso non parte su questo PC: ' + (e.message || 'errore'); }
+    const parts = [...head('Effetti', bad || 'Occhiali, baffi, cappelli e altro seguono il viso di ogni persona. Il viso si riconosce qui sul PC, senza internet.'),
+      row('Attivi', tick2('fx')),
+      row('Gli ospiti scelgono', el('input', { type: 'checkbox', checked: C.fxGuest, onchange: (e) => set('fxGuest', e.target.checked, { redraw: true }) }), C.fxGuest ? 'Prima dello scatto si provano gli effetti con il bordo verde.' : 'Tutti hanno gli effetti con il bordo verde, uno per parte del viso.')];
+    const key = C.fxGuest ? 'fxList' : 'fxFixed', now = () => C[key];
+    if (C.fxGuest) parts.push(row('Per tema', el('div', { className: 'row' }, ...Object.entries(TOPICS).map(([t, n]) => { const l = byTopic(t), on = l.every((k) => now().includes(k)); return btn(n, () => set(key, on ? now().filter((k) => !l.includes(k)) : [...new Set([...now(), ...l])], { redraw: true }), 'btn topic' + (on ? ' on' : '')); }),
+      btn('Tutti', () => set(key, Object.keys(EFFECTS), { redraw: true }), 'btn'), btn('Nessuno', () => set(key, [], { redraw: true }), 'btn')), 'Un tocco aggiunge o toglie tutti gli effetti di quel tema. La scelta vale per l\'occasione attiva.'));
+    else fxNow = [...C.fxFixed];
+    for (const [s, n] of Object.entries(SLOTS)) {
+      const box = el('div', { className: 'row fxgrid' });
+      for (const [k, e] of Object.entries(EFFECTS)) if (e.s === s) {
+        const b = el('button', { className: 'pick' + (now().includes(k) ? ' on' : ''), onclick: () => {
+          if (C.fxGuest) { const on = !now().includes(k); set(key, on ? [...now(), k] : now().filter((x) => x !== k)); fxNow = on ? fxToggle(fxNow.filter((x) => x !== k), k) : fxNow.filter((x) => x !== k); } else { set(key, fxToggle(now(), k)); fxNow = [...C.fxFixed]; }
+          for (const x of box.childNodes) x.classList.toggle('on', now().includes(x.dataset.k));
+        } }, effectIcon(k), e.n); b.dataset.k = k; box.append(b);
+      }
+      parts.push(row(n, box));
+    }
+    return parts;
   }],
   suoni: ['Suoni', async () => {
     const wins = italians(), own = C.cheeseText !== '*' && !PHRASES.includes(C.cheeseText);
@@ -1095,8 +1159,10 @@ async function openTab(t) {
   const same = t === tab, top = $('#panel').scrollTop, n = ++tabRun; tab = t;
   $('#tabs').replaceChildren(...Object.entries(TABS).map(([k, [l]]) => btn(l, () => openTab(k), k === t ? 'on' : '')));
   await flush();
+  if (!same || t !== 'effetti') fxNow = [];
   const kids = await TABS[t][1]();
   if (n !== tabRun) return;
+  if (t !== 'effetti') fxNow = [];
   peekStop();
   $('#panel').replaceChildren(...kids); $('#panel').scrollTop = same ? top : 0; oskMode();
   const box = $('#peek'); if (box) peekStart(box);

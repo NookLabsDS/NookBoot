@@ -10,6 +10,8 @@ const { execFile } = require('child_process');
 const { printWindows, papers } = require('./lib/print');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Senza scheda video utilizzabile, sfondo verde ed effetti usano il processore (qui si aprono solo pagine del programma)
+app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 protocol.registerSchemesAsPrivileged([{ scheme: 'booth', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 
 const DEFAULTS = {
@@ -17,6 +19,7 @@ const DEFAULTS = {
   modes: { photo: true, gif: true, boomerang: true, video: true },
   source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
   countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 60, sounds: true, volume: 80, voice: true, voiceName: 'sara', cheeseText: 'Sorridi! Cheese!', cheeseAt: 3, startText: 'Guardate l\'obiettivo!', readyText: 'Che bella foto!', countSound: 'bip', shotSound: 'otturatore', readyMusic: 'jingle', filters: true, gallery: true, pin: '1234', osk: true,
+  fx: true, fxGuest: true, fxFixed: [], fxList: ['babbo', 'elfo', 'renna', 'albero', 'aureola', 'corona', 'sole', 'tondi', 'neve', 'alberiocchi', 'stelleocchi', 'nasorosso', 'carota', 'barbababbo', 'folti', 'manubrio', 'sciarpa', 'stelline'], // effetti sul viso
   custom: [], xmas: true, occasions: [], occasion: '',
   layouts: ['strisce', 'singola', 'griglia'],
   theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', deco: '#2f7a4f', titleColor: '', subColor: '', font: 'Pacifico', titleSize: 100, decor: 'ghirlanda', border: 6, round: false,

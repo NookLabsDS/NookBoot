@@ -1,6 +1,6 @@
 // Raccolta di sfondi e cornici: scelta con un tocco, più foto nella cornice, cambio di formato.
 const {_electron}=require('playwright');const fs=require('fs');const T=process.env.T,D=T+'/d11';fs.rmSync(D,{recursive:true,force:true});fs.mkdirSync(D,{recursive:true});fs.mkdirSync(T+'/l',{recursive:true});
-fs.writeFileSync(D+'/impostazioni.json',JSON.stringify({look:1,decor:'ghirlanda',sharePort:8137,countdown:1,nextCountdown:1,pin:''}));
+fs.writeFileSync(D+'/impostazioni.json',JSON.stringify({look:1,fx:false,decor:'ghirlanda',sharePort:8137,countdown:1,nextCountdown:1,pin:''}));
 (async()=>{const app=await _electron.launch({executablePath:T+'/u/build/NookBooth-linux-x64/NookBooth',args:['--no-sandbox'],env:{...process.env,NOOKBOOTH_DIR:D,NOOKBOOTH_TEST:'1',NOOKBOOTH_USERDATA:T+'/ud11',NOOKBOOTH_UPDATE_URL:'http://127.0.0.1:5998'}});
 let bad=0;const ok=(n,v)=>{console.log(v?'ok':'NO',n);if(!v)bad++};
 const w=await app.firstWindow();w.setDefaultTimeout(8000);w.on('pageerror',e=>{bad++;console.log('ERR',e.message)});w.on('requestfailed',r=>{bad++;console.log('ERR',r.url())});await w.waitForSelector('#camStatus.ok');

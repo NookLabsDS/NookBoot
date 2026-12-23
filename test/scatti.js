@@ -1,6 +1,6 @@
 // Scheda Scatti: la foto si apre, si passa alle altre, si cestina con due tocchi.
 const {_electron}=require('playwright');const fs=require('fs');const T=process.env.T,D=T+'/d16';fs.rmSync(D,{recursive:true,force:true});fs.mkdirSync(D,{recursive:true});fs.mkdirSync(T+'/l',{recursive:true});
-fs.writeFileSync(D+'/impostazioni.json',JSON.stringify({look:2,sharePort:8145,countdown:1,nextCountdown:1,cheeseAt:1,pin:'',layouts:['singola'],reviewSeconds:10}));
+fs.writeFileSync(D+'/impostazioni.json',JSON.stringify({look:2,fx:false,sharePort:8145,countdown:1,nextCountdown:1,cheeseAt:1,pin:'',layouts:['singola'],reviewSeconds:10}));
 (async()=>{const app=await _electron.launch({executablePath:T+'/u/build/NookBooth-linux-x64/NookBooth',args:['--no-sandbox'],env:{...process.env,NOOKBOOTH_DIR:D,NOOKBOOTH_TEST:'1',NOOKBOOTH_USERDATA:T+'/ud16',NOOKBOOTH_UPDATE_URL:'http://127.0.0.1:5998'}});
 let bad=0;const ok=(n,v)=>{console.log(v?'ok':'NO',n);if(!v)bad++};
 const w=await app.firstWindow();w.setDefaultTimeout(9000);w.on('pageerror',e=>{bad++;console.log('ERR',e.message)});await w.waitForSelector('#camStatus.ok');const wait=n=>w.waitForTimeout(n||500);

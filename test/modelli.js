@@ -2,7 +2,7 @@
 const {_electron}=require('playwright');const fs=require('fs');const {execSync}=require('child_process');const T=process.env.T,D=T+'/d10';fs.rmSync(D,{recursive:true,force:true});fs.mkdirSync(D+'/Grafica',{recursive:true});
 const G=D+'/Grafica';
 execSync(`convert -size 1800x1200 gradient:'#224488'-'#88ccee' ${G}/sfondo.jpg; convert -size 1800x1200 xc:'#0a5a3a' -alpha set -region 760x800+80+80 -channel A -evaluate set 0 +channel +region -region 760x800+960+80 -channel A -evaluate set 0 +channel +region ${G}/cornice.png; convert -size 600x1800 xc:'#7a1040' -alpha set -region 500x400+50+50 -channel A -evaluate set 0 +channel +region -region 500x400+50+500 -channel A -evaluate set 0 +channel +region -region 500x400+50+950 -channel A -evaluate set 0 +channel +region ${G}/striscia.png; convert -size 300x200 xc:none -fill white -draw 'circle 150,100 150,10' ${G}/logo.png`);
-fs.writeFileSync(D+'/impostazioni.json',JSON.stringify({look:1,decor:'ghirlanda',sharePort:8133,countdown:1,nextCountdown:1,pin:''}));
+fs.writeFileSync(D+'/impostazioni.json',JSON.stringify({look:1,fx:false,decor:'ghirlanda',sharePort:8133,countdown:1,nextCountdown:1,pin:''}));
 (async()=>{const app=await _electron.launch({executablePath:T+'/u/build/NookBooth-linux-x64/NookBooth',args:['--no-sandbox'],env:{...process.env,NOOKBOOTH_DIR:D,NOOKBOOTH_TEST:'1',NOOKBOOTH_USERDATA:T+'/ud10',NOOKBOOTH_UPDATE_URL:'http://127.0.0.1:5998'}});
 let bad=0;const ok=(n,v)=>{console.log(v?'ok':'NO',n);if(!v)bad++};
 const w=await app.firstWindow();w.setDefaultTimeout(8000);w.on('pageerror',e=>{bad++;console.log('ERR',e.message)});await w.waitForSelector('#camStatus.ok');
