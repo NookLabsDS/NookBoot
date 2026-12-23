@@ -18,6 +18,8 @@ export const LAYOUTS = {
   piena: { label: 'A tutta pagina', w: 1800, h: 1200, photos: [r(0, 0, 1800, 1200)], text: r(80, 960, 1640, 200), over: true },
 };
 
+export const layoutsOf = (c) => ({ ...LAYOUTS, ...Object.fromEntries((c.custom || []).map((l) => [l.id, l])) });
+
 export const FILTERS = {
   nessuno: { label: 'Naturale', css: 'none' },
   bn: { label: 'Bianco e nero', css: 'grayscale(1) contrast(1.12)' },
@@ -58,7 +60,7 @@ function flakes(g, w, h, c, box) {
   for (let i = 0; i < (w * h) / 11000; i++) {
     const x = rand() * w, y = rand() * h, s = 6 + rand() * 20;
     // niente fiocchi dietro le scritte
-    if (y > box.y - 10 && y < box.y + box.h + 10 && Math.abs(x - w / 2) < Math.min(w * 0.44, 470)) continue;
+    if (box && y > box.y - 10 && y < box.y + box.h + 10 && Math.abs(x - box.x - box.w / 2) < Math.min(box.w * 0.48, 470)) continue;
     g.globalAlpha = 0.25 + rand() * 0.5;
     if (c.theme === 'festa') {
       g.save(); g.translate(x, y); g.rotate(rand() * 6); g.fillStyle = rand() > 0.5 ? c.accent : c.ink; g.fillRect(-s / 2, -s / 5, s, s / 2.5); g.restore();
@@ -117,7 +119,7 @@ const fonts = () => Promise.all(['700 40px Pacifico', '700 40px "Playfair Displa
 // Compone il foglio da stampare. shots: canvas o bitmap già pronti.
 export async function compose(layoutId, shots, c, filter = 'nessuno') {
   await fonts();
-  const L = LAYOUTS[layoutId];
+  const L = layoutsOf(c)[layoutId] || LAYOUTS.singola;
   const W = L.strip ? L.w / 2 : L.w;
   const one = canvas(W, L.h);
   const g = one.getContext('2d');
@@ -137,7 +139,7 @@ export async function compose(layoutId, shots, c, filter = 'nessuno') {
     gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.55)');
     g.fillStyle = gr; g.fillRect(0, 850, W, 350);
   }
-  await caption(g, L.text, c, L.over);
+  if (L.text) await caption(g, L.text, c, L.over);
   let out = one;
   if (L.strip) {
     out = canvas(L.w, L.h);

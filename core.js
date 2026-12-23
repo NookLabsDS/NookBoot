@@ -15,6 +15,7 @@ const DEFAULTS = {
   modes: { photo: true, gif: true, boomerang: true, video: true },
   source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
   countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 40, sounds: true, filters: true, gallery: true, pin: '1234',
+  custom: [],
   layouts: ['strisce', 'singola', 'griglia'],
   theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', font: 'Pacifico', decor: true,
   logo: '', background: '', overlayL: '', overlayP: '',

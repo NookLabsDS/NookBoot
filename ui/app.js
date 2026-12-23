@@ -1,4 +1,4 @@
-import { THEMES, LAYOUTS, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, stamp, backdrops, backdrop, Chroma } from './render.js';
+import { THEMES, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, stamp, backdrops, backdrop, Chroma } from './render.js';
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -85,7 +85,7 @@ async function takePhoto() {
   const r = await api.camCapture();
   if (r.ok) return createImageBitmap(new Blob([r.data], { type: 'image/jpeg' }), { resizeWidth: 2400, resizeQuality: 'high' });
   // Meglio una foto a bassa risoluzione che una sessione persa
-  if (live.src) { toast('La macchina non ha scattato, uso l\'immagine dal vivo. ' + r.error, 7000); const [w, h] = dim(live.src); const c = canvas(w, h); c.getContext('2d').drawImage(live.src, 0, 0); return c; }
+  if (live.src) { toast('La macchina non ha scattato: ho usato l\'immagine dal vivo', 5000); const [w, h] = dim(live.src); const c = canvas(w, h); c.getContext('2d').drawImage(live.src, 0, 0); return c; }
   throw new Error(r.error);
 }
 
@@ -141,7 +141,7 @@ async function begin(mode) {
     let layout = C.layouts[0] || 'singola';
     if (mode === 'photo' && C.layouts.length > 1) {
       const items = [];
-      for (const l of C.layouts) items.push({ id: l, label: LAYOUTS[l].label, pic: thumb((await compose(l, [], C)).print, 420) });
+      for (const l of C.layouts) items.push({ id: l, label: layoutsOf(C)[l].label, pic: thumb((await compose(l, [], C)).print, 420) });
       check(id); layout = await choose('Scegli il formato', items, id); check(id);
     }
     if (C.chroma) {
@@ -171,7 +171,7 @@ async function countdown(n, id) {
 function flash() { const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); beep(1200, 0.2); }
 
 async function photoFlow(id, layout) {
-  const n = LAYOUTS[layout].photos.length, shots = [];
+  const n = layoutsOf(C)[layout].photos.length, shots = [];
   for (let i = 0; i < n; i++) {
     frozen = false;
     show('shooting', el('div', { className: 'pill', textContent: n > 1 ? `Foto ${i + 1} di ${n}` : 'Guarda l\'obiettivo' }));
@@ -475,12 +475,13 @@ const TABS = {
   }],
   grafica: ['Grafica', async () => {
     const lay = el('div', { className: 'row' });
-    for (const [k, l] of Object.entries(LAYOUTS)) lay.append(el('button', { className: 'pick' + (C.layouts.includes(k) ? ' on' : ''), onclick: () => {
+    for (const [k, l] of Object.entries(layoutsOf(C))) lay.append(el('button', { className: 'pick' + (C.layouts.includes(k) ? ' on' : ''), onclick: () => {
       const has = C.layouts.includes(k); if (has && C.layouts.length === 1) return toast('Serve almeno un formato');
       const v = has ? C.layouts.filter((x) => x !== k) : [...C.layouts, k]; layoutShown = has ? 0 : v.length - 1; set('layouts', v, { redraw: true });
     } }, thumb((await compose(k, [], C)).print, 240), l.label));
     const themes = el('div', { className: 'row' }, ...Object.entries(THEMES).map(([k, t]) => { const s = el('div', { className: 'sw', textContent: 'Aa' }); s.style.cssText = `background:${t.bg};color:${t.ink}`; return el('button', { className: 'pick' + (C.theme === k ? ' on' : ''), onclick: () => { const { label, ...v } = t; for (const [a, b] of Object.entries(v)) { C[a] = b; pending[a] = b; } set('theme', k, { redraw: true }); applyTheme(); } }, s, t.label); }));
-    return [...head('Grafica', 'Scegli uno o più formati: se sono più di uno, decide l\'ospite.'), row('Formati', lay), row('Tema', themes),
+    return [...head('Grafica', 'Scegli uno o più formati: se sono più di uno, decide l\'ospite.'), row('Formati', lay),
+      row('Modelli tuoi', el('div', { className: 'row' }, btn('Crea un modello', () => editLayout(), 'btn'), ...C.custom.map((l) => btn('Modifica ' + l.label, () => editLayout(l), 'btn'))), 'Disegni tu dove vanno le foto e la scritta.'), row('Tema', themes),
       row('Colore sfondo', color('bg')), row('Colore scritte', color('ink')), row('Colore dettagli', color('accent')),
       row('Carattere del titolo', select('font', [['Pacifico', 'Pacifico'], ['Playfair', 'Playfair Display'], ['Bricolage', 'Bricolage']])), row('Decorazioni', tick2('decor')),
       row('Logo', imgPick('logo')), row('Immagine di sfondo', imgPick('background')),
@@ -521,6 +522,69 @@ const TABS = {
       el('div', { className: 'shots' }, ...list.slice(0, 200).map((s) => el('figure', {}, mediaEl(s.files[0]), el('figcaption', {}, MODES[s.type] + ' ' + new Date(s.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }), btn('Cestina', async () => { await api.deleteSession(s.id); openTab('scatti'); })))))];
   }],
 };
+// Editor dei modelli: riquadri da trascinare e ridimensionare, in pixel di stampa
+function editLayout(src) {
+  tabRun++;
+  const L = src ? structuredClone(src) : { id: 'm' + Date.now(), label: 'Modello ' + (C.custom.length + 1), w: 1800, h: 1200, photos: [{ x: 60, y: 60, w: 820, h: 547 }, { x: 920, y: 60, w: 820, h: 547 }], text: { x: 60, y: 900, w: 1680, h: 240 } };
+  const board = el('div', { className: 'board' });
+  let sel = 0;
+  const snap = (v) => Math.round(v / 10) * 10, lim = (v, a, b) => Math.max(a, Math.min(b, v));
+  const item = (k) => (k === 'text' ? L.text : L.photos[k]);
+  function draw() {
+    board.style.aspectRatio = `${L.w}/${L.h}`; board.style.width = L.w > L.h ? '100%' : '62%'; board.style.background = C.bg; board.style.color = C.ink;
+    board.replaceChildren(...[...L.photos.keys(), ...(L.text ? ['text'] : [])].map((k) => {
+      const b = item(k), d = el('div', { className: 'box' + (k === sel ? ' on' : '') + (k === 'text' ? ' txt' : ''), textContent: k === 'text' ? 'Scritta' : 'Foto ' + (k + 1) });
+      const place = () => Object.assign(d.style, { left: (b.x / L.w) * 100 + '%', top: (b.y / L.h) * 100 + '%', width: (b.w / L.w) * 100 + '%', height: (b.h / L.h) * 100 + '%' });
+      place();
+      const grip = el('i'); d.append(grip);
+      d.onpointerdown = (e) => {
+        e.preventDefault(); sel = k; board.querySelectorAll('.box').forEach((x) => x.classList.toggle('on', x === d));
+        const size = e.target === grip, z = L.w / board.clientWidth, s = { ...b }, x0 = e.clientX, y0 = e.clientY;
+        d.setPointerCapture(e.pointerId);
+        d.onpointermove = (m) => {
+          const dx = (m.clientX - x0) * z, dy = (m.clientY - y0) * z;
+          if (size) { b.w = lim(snap(s.w + dx), 150, L.w - b.x); b.h = lim(snap(s.h + dy), 100, L.h - b.y); } else { b.x = lim(snap(s.x + dx), 0, L.w - b.w); b.y = lim(snap(s.y + dy), 0, L.h - b.h); }
+          place();
+        };
+        d.onpointerup = d.onpointercancel = () => { d.onpointermove = null; };
+      };
+      return d;
+    }));
+  }
+  const add = () => {
+    if (L.photos.length >= 8) return toast('Al massimo 8 foto');
+    const n = L.photos.length; L.photos.push({ x: 40 + n * 40, y: 40 + n * 40, w: 600, h: 400 }); sel = n; draw();
+  };
+  const del = () => {
+    if (sel === 'text') L.text = null;
+    else if (L.photos.length === 1) return toast('Serve almeno una foto');
+    else L.photos.splice(sel, 1);
+    sel = 0; draw();
+  };
+  const turn = () => {
+    const kx = L.h / L.w, ky = L.w / L.h; [L.w, L.h] = [L.h, L.w];
+    for (const b of [...L.photos, L.text].filter(Boolean)) { b.x = snap(b.x * kx); b.y = snap(b.y * ky); b.w = Math.min(snap(b.w * kx), L.w - b.x); b.h = Math.min(snap(b.h * ky), L.h - b.y); }
+    draw();
+  };
+  const shape = () => { if (sel === 'text') return toast('Scegli prima una foto'); const b = L.photos[sel]; b.w = Math.min(b.w, L.w - b.x); b.h = Math.round((b.w * 2) / 3); if (b.y + b.h > L.h) { b.h = L.h - b.y; b.w = Math.round(b.h * 1.5); } draw(); };
+  const save = () => {
+    L.label = L.label.trim() || 'Modello';
+    set('custom', src ? C.custom.map((x) => (x.id === L.id ? L : x)) : [...C.custom, L]);
+    if (!C.layouts.includes(L.id)) set('layouts', [...C.layouts, L.id]);
+    layoutShown = C.layouts.indexOf(L.id); openTab('grafica');
+  };
+  const drop = () => {
+    const v = C.layouts.filter((x) => x !== L.id); layoutShown = 0;
+    set('layouts', v.length ? v : ['singola']); set('custom', C.custom.filter((x) => x.id !== L.id)); openTab('grafica');
+  };
+  draw();
+  $('#panel').scrollTop = 0;
+  $('#panel').replaceChildren(...head(src ? 'Modifica modello' : 'Nuovo modello', 'Trascina i riquadri per spostarli e tira l\'angolo in basso a destra per ingrandirli. Le foto si scattano in ordine di numero.'),
+    row('Nome', el('input', { type: 'text', maxLength: 30, value: L.label, oninput: (e) => { L.label = e.target.value; } })),
+    el('div', { className: 'row', style: 'margin:10px 0 16px' }, btn('Aggiungi foto', add, 'btn'), btn('Proporzioni 3:2', shape, 'btn'), btn('Gira il foglio', turn, 'btn'), btn('Rimetti la scritta', () => { L.text ||= { x: 60, y: L.h - 280, w: L.w - 120, h: 220 }; sel = 'text'; draw(); }, 'btn'), btn('Togli il riquadro scelto', del, 'btn')),
+    board, el('div', { className: 'row', style: 'margin-top:18px' }, btn('Salva modello', save, 'go'), btn('Annulla', () => openTab('grafica'), 'btn'), src ? btn('Elimina modello', drop, 'btn') : null));
+}
+
 let tab = 'evento', tabRun = 0;
 async function openTab(t) {
   const same = t === tab, top = $('#panel').scrollTop, n = ++tabRun; tab = t;
