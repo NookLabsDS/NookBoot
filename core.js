@@ -16,7 +16,7 @@ const DEFAULTS = {
   eventName: 'Buon Natale', eventSub: 'Natale 2026', titleOn: true, subOn: true, date: true,
   modes: { photo: true, gif: true, boomerang: true, video: true },
   source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
-  countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 60, sounds: true, volume: 80, voice: true, cheeseText: 'Sorridi! Cheese!', cheeseAt: 3, startText: 'Guardate l\'obiettivo!', readyText: 'Che bella foto!', countSound: 'bip', shotSound: 'otturatore', readyMusic: 'jingle', filters: true, gallery: true, pin: '1234', osk: true,
+  countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 60, sounds: true, volume: 80, voice: true, voiceName: 'sara', cheeseText: 'Sorridi! Cheese!', cheeseAt: 3, startText: 'Guardate l\'obiettivo!', readyText: 'Che bella foto!', countSound: 'bip', shotSound: 'otturatore', readyMusic: 'jingle', filters: true, gallery: true, pin: '1234', osk: true,
   custom: [],
   layouts: ['strisce', 'singola', 'griglia'],
   theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', deco: '#2f7a4f', titleColor: '', subColor: '', font: 'Pacifico', titleSize: 100, decor: 'ghirlanda', border: 6, round: false,
@@ -64,7 +64,7 @@ function loadDb() {
 }
 
 const send = (ch, d) => { if (win && !win.isDestroyed()) win.webContents.send(ch, d); };
-const cam = new DccCamera({ onFrame: (b) => send('frame', b), onStatus: (s) => send('cam-status', s) });
+const cam = new DccCamera({ onFrame: (b) => send('frame', b), onStatus: (s) => send('cam-status', s), open: (f) => shell.openPath(f) });
 
 const inside = (dir, f) => { const r = path.relative(dir, f); return r && !r.startsWith('..') && !path.isAbsolute(r); };
 

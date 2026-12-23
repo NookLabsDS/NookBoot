@@ -15,6 +15,7 @@ await row('Colore del titolo').locator('[aria-label="#ef8fb0"]').click();await r
 ok('titolo rosa sopra la foto',await conta(0xef,0x8f,0xb0)>a+500);ok('seconda riga blu',await conta(0x1f,0x4e,0x8c)>b+100);await S('c1');
 await w.click('text=Salva modello');await wait(900);const m=cfg().custom.find(x=>x.id==='singola');ok('salvato solo nel modello',m.style.titleColor==='#ef8fb0'&&m.style.subColor==='#1f4e8c'&&!cfg().titleColor);
 await w.click('#tabs button:has-text("Suoni")');await wait();await S('c2');
+const suona=await w.evaluate(async()=>{const m=await import('./sounds.js'),c={sounds:true,voice:true,volume:80},out=[];for(const v of Object.keys(m.VOICES))for(const t of [...m.PHRASES,'Guardate l\'obiettivo!','Che bella foto!','Cambia posa!','Pronti a muovervi!','Pronti per il video!']){const f=m.recorded(t);const a=new Audio(`voci/${v}-${f}.mp3`);const d=await new Promise(r=>{a.onloadedmetadata=()=>r(a.duration);a.onerror=()=>r(0)});out.push(!!f&&d>0.8&&d<2.5)}return out});ok('24 frasi registrate',suona.length===24&&suona.every(Boolean));
 await row('Frase prima dello scatto').locator('select').selectOption('+');await wait();await row('La tua frase').locator('input').fill('Evviva!');await wait();ok('frase mia',cfg().cheeseText==='Evviva!');
 for(const b of await w.locator('.hear .btn').all()){await b.click();await wait(150)}
 await w.click('#start');await wait(300);await w.click('#screen button:text-is("Foto")');

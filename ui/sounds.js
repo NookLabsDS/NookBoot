@@ -1,4 +1,5 @@
-// Suoni e voce: tutto creato al momento, senza file audio. La voce è quella italiana di Windows.
+// Suoni creati al momento. Le frasi pronte sono registrate in voci/ (modello Kokoro, licenza Apache 2.0);
+// quelle scritte dall'operatore le legge la voce di Windows.
 export const PHRASES = ['Sorridi! Cheese!', 'Dite cheese!', 'Sorridete!', 'Buon Natale!', 'Tutti insieme: auguri!', 'Fate una faccia buffa!', 'Mandate un bacio!'];
 export const COUNT = { bip: 'Bip', campanelli: 'Campanelli', legno: 'Tic tac', '': 'Nessuno' };
 export const SHOT = { otturatore: 'Macchina fotografica', bip: 'Bip', '': 'Nessuno' };
@@ -41,20 +42,37 @@ export function music(c) {
   else if (c.readyMusic === 'campane') [G, 988, 1175, 1568].forEach((f, i) => bell(c, f, i * 0.12, 1));
 }
 
+export const VOICES = { sara: 'Sara (naturale)', nicola: 'Nicola (naturale)' };
+const READY = { 'Sorridi! Cheese!': 'cheese', 'Dite cheese!': 'dite', 'Sorridete!': 'sorridete', 'Buon Natale!': 'natale', 'Tutti insieme: auguri!': 'auguri', 'Fate una faccia buffa!': 'buffa', 'Mandate un bacio!': 'bacio',
+  'Guardate l\'obiettivo!': 'obiettivo', 'Che bella foto!': 'bella', 'Cambia posa!': 'posa', 'Pronti a muovervi!': 'muovervi', 'Pronti per il video!': 'video' };
+const plain = (t) => t.toLowerCase().replace(/[^a-zà-ú]+/g, ' ').trim();
+const index = new Map(Object.entries(READY).map(([t, f]) => [plain(t), f]));
+export const recorded = (t) => index.get(plain(t));
+
 const voices = () => window.speechSynthesis?.getVoices() || [];
 voices(); // la prima richiesta avvia il caricamento dell'elenco
-export const italian = () => { const v = voices().filter((x) => /^it/i.test(x.lang)); return v.find((x) => x.localService) || v[0]; };
+export const italians = () => voices().filter((v) => /^it/i.test(v.lang));
+// Per le frasi scritte a mano: la voce scelta, altrimenti una femminile (Elsa, Isabella) prima di Cosimo
+const windowsVoice = (c) => { const l = italians(); return l.find((v) => 'w:' + v.name === c.voiceName) || l.find((v) => /elsa|isabella/i.test(v.name)) || l[0] || voices()[0]; };
 export const phrase = (t) => (t === '*' ? PHRASES[Math.floor(Math.random() * PHRASES.length)] : t);
+
+let clip = null;
+export function hush() { clip?.pause(); clip = null; window.speechSynthesis?.cancel(); }
 // Restituisce falso se il PC non ha una voce: al suo posto suona un campanello
 export function say(c, text) {
   if (!text || !c.voice || !on(c)) return true;
-  const v = italian() || voices()[0];
+  hush();
+  const file = VOICES[c.voiceName] && recorded(text);
+  if (file) {
+    clip = new Audio(`voci/${c.voiceName}-${file}.mp3`); clip.volume = Math.min(1, (c.volume ?? 80) / 90);
+    clip.play().catch(() => {});
+    return true;
+  }
+  const v = windowsVoice(c);
   if (!v) { bell(c, 1047); bell(c, 1319, 0.12); bell(c, 1568, 0.24); return false; }
-  speechSynthesis.cancel();
   // la voce italiana legge "cheese" male: si scrive come suona
   const u = new SpeechSynthesisUtterance(/^it/i.test(v.lang) ? text.replace(/chee+se/gi, 'ciiis') : text);
   u.voice = v; u.lang = v.lang; u.rate = 1.1; u.pitch = 1.15; u.volume = Math.min(1, (c.volume ?? 80) / 100);
   speechSynthesis.speak(u);
   return true;
 }
-export const hush = () => window.speechSynthesis?.cancel();

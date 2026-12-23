@@ -1,5 +1,5 @@
 import { STOCK, stockUrl, stockItem, formOf } from './stock.js';
-import { PHRASES, COUNT, SHOT, MUSIC, tickSound, shotSound, music, italian, phrase, say, hush } from './sounds.js';
+import { PHRASES, COUNT, SHOT, MUSIC, tickSound, shotSound, music, VOICES, italians, recorded, phrase, say, hush } from './sounds.js';
 import { arrange, holes, THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, frame, scene, family, fonts, backdrops, backdrop, Chroma } from './render.js';
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 
@@ -388,17 +388,51 @@ async function gallery() {
     el('div', { className: 'big' }, btn('Indietro', home)));
   backHome(60);
 }
+// Ristampa uno scatto già salvato: la striscia torna doppia sul foglio
+async function reprint(s, f = s.files[0]) {
+  const im = await image(eventUrl(f)); let c = canvas(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0);
+  if (c.width * 2 < c.height) { const d = canvas(c.width * 2, c.height), g = d.getContext('2d'); g.drawImage(c, 0, 0); g.drawImage(c, c.width, 0); c = d; }
+  return { id: s.id, data: await jpg(printable(c), 0.96) };
+}
+// Scheda Scatti: la foto si apre grande, con QR, stampa e frecce
+async function viewShot(list, i) {
+  const s = list[i], box = $('#picker'), big = el('div', { className: 'big1' }), side = el('div', { className: 'side1' });
+  const shut = () => { box.hidden = true; box.className = ''; box.replaceChildren(); };
+  let file = s.files[0];
+  const put = (f) => {
+    file = f; const m = mediaEl(f); if (m.tagName === 'VIDEO') Object.assign(m, { autoplay: true, loop: true, controls: true });
+    big.replaceChildren(m); side.querySelectorAll('.minis button').forEach((b, k) => b.classList.toggle('on', s.files[k] === f));
+  };
+  const go = (d) => () => viewShot(list, i + d);
+  const bin = btn('Cestina', async () => {
+    if (!bin.classList.contains('sure')) { bin.classList.add('sure'); bin.textContent = 'Tocca ancora per cestinare'; return; }
+    await api.deleteSession(s.id); const rest = list.filter((x) => x !== s); openTab('scatti');
+    if (rest.length) viewShot(rest, Math.min(i, rest.length - 1)); else shut();
+  }, 'btn');
+  side.append(el('p', { textContent: `${MODES[s.type]} delle ${new Date(s.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })} · ${i + 1} di ${list.length}` }),
+    el('div', { className: 'row' }, Object.assign(btn('‹ Prima', go(-1), 'btn'), { disabled: i === 0 }), Object.assign(btn('Dopo ›', go(1), 'btn'), { disabled: i === list.length - 1 })));
+  if (s.files.length > 1) side.append(el('div', { className: 'row minis' }, ...s.files.map((f) => el('button', { onclick: () => put(f) }, mediaEl(f)))));
+  const qr = el('div', { className: 'qr1' }); side.append(qr);
+  if (s.type === 'photo') {
+    const p = btn('Stampa', async () => {
+      p.disabled = true; p.textContent = 'Invio…';
+      const r = await reprint(s, file).then((d) => api.print({ ...d, copies: 1 })).catch((e) => ({ error: e.message }));
+      p.disabled = false; p.textContent = 'Stampa'; toast(r.ok ? 'Inviata alla stampante' : 'Stampa non riuscita: ' + (r.error || 'errore della stampante'), 6000);
+    }, 'btn');
+    side.append(el('div', { className: 'row' }, p));
+  }
+  side.append(el('div', { className: 'row' }, bin), el('div', { className: 'row' }, btn('Chiudi', shut, 'btn shut')));
+  box.className = 'viewer'; box.replaceChildren(big, side); box.hidden = false; put(file);
+  const q = await api.qr(s.token);
+  if (q?.img) qr.append(el('img', { src: q.img, alt: '' }), 'Inquadra per scaricare'); else if (q?.error) qr.append('QR non disponibile: ' + q.error);
+}
 async function openShot(s) {
   const id = ++run, m = mediaEl(s.files[0]);
   if (m.tagName === 'VIDEO') Object.assign(m, { autoplay: true, loop: true, muted: false });
   const side = el('div', { className: 'side' }), q = await api.qr(s.token);
   if (id !== run) return;
   if (q?.img) side.append(el('div', { className: 'qrs' }, ...(q.wifi ? [el('div', {}, el('img', { src: q.wifi, alt: '' }), '1. Entra nel Wi-Fi')] : []), el('div', {}, el('img', { src: q.img, alt: '' }), q.wifi ? '2. ' + C.qrText : C.qrText)));
-  if (s.type === 'photo' && C.printOn) side.append(printBox(async () => {
-    const im = await image(eventUrl(s.files[0])); let c = canvas(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0);
-    if (c.width * 2 < c.height) { const d = canvas(c.width * 2, c.height), g = d.getContext('2d'); g.drawImage(c, 0, 0); g.drawImage(c, c.width, 0); c = d; }
-    return { id: s.id, data: await jpg(printable(c), 0.96) };
-  }, id));
+  if (s.type === 'photo' && C.printOn) side.append(printBox(() => reprint(s), id));
   side.append(el('div', { className: 'big' }, btn('Indietro', gallery)));
   show('solid', el('div', { className: 'review' }, el('div', { className: 'out' }, m), side)); backHome(C.reviewSeconds);
 }
@@ -658,7 +692,7 @@ const TABS = {
       row('Sfondi', el('div', {}, box, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Aggiungi un\'immagine', async () => { const f = await api.pickImage(); if (!f) return; if (!C.backdrops.includes(f)) set('backdrops', [...C.backdrops, f]); set('chroma', true); set('bdFixed', 'f:' + f, { redraw: true }); }, 'btn'))), 'Tocca uno sfondo per vederlo nell\'anteprima a destra. Nascondi lo toglie dalla scelta degli ospiti.')];
   }],
   suoni: ['Suoni', async () => {
-    const v = italian(), own = C.cheeseText !== '*' && !PHRASES.includes(C.cheeseText);
+    const wins = italians(), own = C.cheeseText !== '*' && !PHRASES.includes(C.cheeseText);
     const hear = (fn) => btn('Ascolta', () => { if (!C.sounds) return toast('I suoni sono spenti'); fn(); }, 'btn');
     const voice = (t) => { if (!C.voice) return toast('La voce è spenta'); if (!say(C, phrase(t))) toast('Questo PC non ha una voce: suona un campanello', 5000); };
     const pickPhrase = el('select', { onchange: (e) => set('cheeseText', e.target.value === '+' ? 'Un bel sorriso!' : e.target.value, { redraw: true }) },
@@ -667,7 +701,9 @@ const TABS = {
     const line = (ctl, fn) => el('div', { className: 'row hear' }, ctl, hear(fn));
     return [...head('Suoni', 'La voce parla qualche secondo prima dello scatto, così gli ospiti fanno in tempo a mettersi in posa.'),
       row('Suoni accesi', tick2('sounds')), row('Volume', range('volume', 0, 100), 'Alza anche il volume di Windows.'),
-      row('Voce', tick2('voice'), v ? 'Voce di Windows: ' + v.name : 'Non trovo una voce italiana in Windows. Si aggiunge da Impostazioni, Data/ora e lingua, Voce.'),
+      row('Voce accesa', tick2('voice')),
+      row('Chi parla', line(select('voiceName', [...Object.entries(VOICES), ...wins.map((v) => ['w:' + v.name, v.name.replace(/^Microsoft /, '').replace(/ (Desktop )?- .*/, '') + ' (Windows)'])]), () => voice(C.cheeseText)),
+        'Sara e Nicola dicono le frasi pronte. Le frasi che scrivi tu le legge ' + (wins.length ? 'la voce di Windows.' : 'la voce di Windows, che su questo PC non trovo.')),
       row('Frase prima dello scatto', line(pickPhrase, () => voice(C.cheeseText)), 'Compare anche scritta sullo schermo.'), ...(own ? [row('La tua frase', text('cheeseText'))] : []),
       row('Quanto prima', num('cheeseAt', 1, 10), 'Secondi prima dello scatto. Il conto alla rovescia si allunga nella scheda Evento.'),
       row('Frase all\'inizio', line(text('startText'), () => voice(C.startText)), 'Quando parte il conto. Vuota: niente.'),
@@ -700,7 +736,7 @@ const TABS = {
   scatti: ['Scatti', async () => {
     const list = await api.sessions(); I = await api.info();
     return [...head('Scatti', `${list.length} scatti e ${I.prints} stampe in questo evento.`), el('div', { className: 'row', style: 'margin-bottom:20px' }, btn('Apri la cartella', () => api.openFolder(), 'btn')),
-      el('div', { className: 'shots' }, ...list.slice(0, 200).map((s) => el('figure', {}, mediaEl(s.files[0]), el('figcaption', {}, MODES[s.type] + ' ' + new Date(s.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }), btn('Cestina', async () => { await api.deleteSession(s.id); openTab('scatti'); })))))];
+      el('div', { className: 'shots' }, ...list.slice(0, 200).map((s) => el('figure', {}, el('button', { className: 'open', ariaLabel: 'Apri', onclick: () => viewShot(list, list.indexOf(s)) }, mediaEl(s.files[0])), el('figcaption', {}, MODES[s.type] + ' ' + new Date(s.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }), btn('Cestina', async () => { await api.deleteSession(s.id); openTab('scatti'); })))))];
   }],
 };
 // Editor dei modelli: riquadri da trascinare sopra l'anteprima vera, in pixel di stampa
