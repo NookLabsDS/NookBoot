@@ -238,13 +238,13 @@ handle('print-clear', async () => {
   return new Promise((res) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-PrintJob -PrinterName $env:NB_PRINTER | Remove-PrintJob'],
     { windowsHide: true, timeout: 20000, env: { ...process.env, NB_PRINTER: name } }, (e) => res(!e)));
 });
-handle('print', async ({ id, data, copies }) => {
+handle('print', async ({ id, data, copies, test }) => {
   if (win32) {
     const n = Math.max(1, Math.min(20, copies | 0));
     const file = path.join(app.getPath('temp'), `nookbooth-${Date.now()}.jpg`);
     try {
       fs.writeFileSync(file, Buffer.from(data));
-      const r = await printWindows(file, { printer: cfg.printer, copies: n, paper: cfg.paper, zoom: Math.max(100, +cfg.zoom || 100) });
+      const r = await printWindows(file, { printer: cfg.printer, copies: n, paper: cfg.paper, zoom: Math.max(100, +cfg.zoom || 100), clear: !!test });
       const s = db.find((x) => x.id === id);
       if (r.ok && s) { s.prints = (s.prints || 0) + n; writeJson(dbFile(), db); }
       return r;
