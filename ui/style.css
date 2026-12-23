@@ -26,9 +26,10 @@ button{cursor:pointer;border:0}
 
 /* operatore */
 #operator{display:grid;grid-template-columns:220px minmax(0,1fr) 320px;height:100%}
-nav{overflow:auto;background:var(--deep);padding:22px 14px;display:flex;flex-direction:column;gap:10px}
+nav{overflow:hidden;background:var(--deep);padding:22px 14px;display:flex;flex-direction:column;gap:10px}
 .brand{font-size:26px;font-weight:700;padding:0 10px 14px}.brand b{color:var(--mint)}
-#tabs{display:grid;gap:2px;flex:1;align-content:start}
+#tabs{display:grid;gap:2px;flex:1 1 0;min-height:0;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+nav>:not(#tabs){flex:none}#update,#quit{white-space:nowrap;font-size:15px;padding-left:6px!important;padding-right:6px!important}
 #tabs button{background:none;text-align:left;padding:10px;min-height:46px;border-radius:8px;color:var(--dim)}
 #tabs button:hover{color:var(--text)}
 #tabs button.on{background:#1a2b50;color:var(--text);font-weight:600}
@@ -117,7 +118,8 @@ body.osk #toast{bottom:auto;top:20px}
 #panel .bar .btn.on{background:var(--mint);color:#06251b}
 #peek{position:sticky;top:0;z-index:5;width:min(100%,560px);margin:0 0 18px;overflow:hidden;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
 body.osk #peek{width:250px;margin-left:auto}
-@media (max-height:800px){nav{padding-top:16px;padding-bottom:12px}nav{gap:7px}#tabs button{padding-top:4px;padding-bottom:4px;min-height:38px}#update,#quit{white-space:nowrap}}
+@media (max-height:800px){nav{padding-top:16px;padding-bottom:12px}nav{gap:7px}#tabs button{padding-top:4px;padding-bottom:4px;min-height:38px}}
+@media (max-height:640px){nav{gap:5px;padding-top:10px}.brand{font-size:20px;padding-bottom:4px}.go{padding:10px}nav small{font-size:12px;line-height:1.25}#update,#quit{min-height:42px;padding-top:7px;padding-bottom:7px}}
 .peekin{position:absolute;left:0;top:0;width:100vw;height:100vh;transform-origin:0 0}
 .solid #shade{background:var(--bg)}
 #deco{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
