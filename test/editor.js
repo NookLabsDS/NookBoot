@@ -2,13 +2,13 @@ const {_electron}=require('playwright');const fs=require('fs');const {spawn}=req
 (async()=>{let d;const app=await _electron.launch({executablePath:T+'/u/build/NookBooth-linux-x64/NookBooth',args:['--no-sandbox'],env:{...process.env,NOOKBOOTH_DIR:D,NOOKBOOTH_TEST:'1',NOOKBOOTH_USERDATA:T+'/ud2',NOOKBOOTH_UPDATE_URL:'http://127.0.0.1:5999'}});
 const w=await app.firstWindow();w.on('pageerror',e=>console.log('ERR',e.message));await w.waitForSelector('#camStatus.ok');const S=n=>w.screenshot({path:`${T}/shots/${n}.png`});
 for(const f of ['Conto alla rovescia','Tra uno scatto']){await w.locator('.f',{hasText:f}).locator('input').fill('1');await w.keyboard.press('Tab')}
-await w.click('#tabs button:has-text("Grafica")');await w.click('text=Crea un modello');await w.click('text=Aggiungi foto');
+await w.click('#tabs button:has-text("Grafica")');await w.click('text=Crea un modello');await w.click('.f:has-text("Quante foto") .pm >> nth=1');await w.waitForTimeout(200);
 const drag=async(sel,dx,dy)=>{const b=await w.locator(sel).boundingBox();const x=b.x+b.width/2,y=b.y+b.height/2;await w.mouse.move(x,y);await w.mouse.down();await w.mouse.move(x+dx,y+dy,{steps:5});await w.mouse.up()};
 await drag('.box >> nth=2',150,60);await drag('.box >> nth=2 >> i',-60,-40);await drag('.box >> nth=0',-900,-900);await S('ed1');
-await w.click('text=Gira il foglio');await w.waitForTimeout(100);await S('ed2');await w.click('text=Gira il foglio');await w.click('text=Salva modello');await w.waitForSelector('text=Modifica Modello 1');await w.waitForTimeout(600);await S('ed3');
+await w.waitForTimeout(400);await S('ed2');await w.click('text=Salva modello');await w.waitForSelector('.model:has-text("Modello 1")');await w.waitForTimeout(600);await S('ed3');
 const cfg=()=>JSON.parse(fs.readFileSync(D+'/impostazioni.json'));const L=cfg().custom[0];console.log(JSON.stringify(L.photos),'dentro il foglio:',L.photos.every(b=>b.x>=0&&b.y>=0&&b.x+b.w<=L.w&&b.y+b.h<=L.h));
 await w.click('#start');await w.click('#screen button:text-is("Foto")');await w.click('.cards button:has-text("Modello 1")');await w.waitForSelector('.review',{timeout:30000});await w.waitForTimeout(400);await S('ed4');await w.keyboard.press('Escape');await w.keyboard.type('1234');await w.waitForSelector('#operator:not([hidden])');
-await w.click('#tabs button:has-text("Grafica")');await w.click('text=Modifica Modello 1');await w.click('text=Elimina modello');await w.waitForTimeout(700);console.log('eliminato:',cfg().custom.length===0&&!cfg().layouts.some(x=>x[0]=='m'));
+await w.click('#tabs button:has-text("Grafica")');await w.click('.model:has-text("Modello 1") .btn');await w.click('text=Elimina modello');await w.waitForTimeout(700);console.log('eliminato:',cfg().custom.length===0&&!cfg().layouts.some(x=>x[0]=='m'));
 // digiCamControl che si chiude e torna
 const up=()=>{d=spawn('node',['test/fakedcc.js',T+'/dcc','ok'],{stdio:'inherit'})};up();await new Promise(r=>setTimeout(r,1000));
 await w.click('#tabs button:has-text("Fotocamera")');await w.locator('.f',{hasText:'Sorgente'}).locator('select').selectOption('dslr');await w.waitForSelector('#camStatus.ok:has-text("Macchina collegata")',{timeout:15000});

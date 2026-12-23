@@ -27,6 +27,45 @@ export const LAYOUTS = {
   piena: { label: 'A tutta pagina', w: 1800, h: 1200, photos: [r(0, 0, 1800, 1200)], text: r(80, 960, 1640, 200), over: true },
 };
 
+// Dispone n foto nello spazio sopra la scritta
+export function arrange(L, n) {
+  const W = L.strip ? L.w / 2 : L.w, m = L.strip ? 40 : 60, gap = L.strip ? 20 : 24;
+  const H = (L.text && L.text.y > L.h * 0.5 ? L.text.y - 20 : L.h - m) - m, w0 = W - 2 * m;
+  let best = null;
+  for (let cols = 1; cols <= (L.strip ? 1 : n); cols++) {
+    const rows = Math.ceil(n / cols), cw = (w0 - gap * (cols - 1)) / cols, ch = (H - gap * (rows - 1)) / rows;
+    if (cw < 100 || ch < 80) continue;
+    const w = Math.min(cw, ch * 1.6), h = Math.min(ch, w / 0.75), score = w * h * n - (cols * rows - n) * w * h * 0.1;
+    if (!best || score > best.score) best = { score, cols, rows, w, h };
+  }
+  const { cols, rows, w, h } = best, y0 = m + (H - rows * h - (rows - 1) * gap) / 2;
+  L.over = false;
+  L.photos = Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols), x0 = (W - inRow * w - (inRow - 1) * gap) / 2;
+    return r(Math.round(x0 + (i % cols) * (w + gap)), Math.round(y0 + row * (h + gap)), Math.round(w), Math.round(h));
+  });
+}
+// Cerca le finestre trasparenti di una cornice PNG, in ordine di lettura e in frazioni del foglio
+export async function holes(src) {
+  const im = await image(src);
+  if (!im) return null;
+  const w = 240, h = Math.round((w * im.naturalHeight) / im.naturalWidth), c = canvas(w, h), g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(im, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, seen = new Uint8Array(w * h), out = [];
+  for (let s = 0; s < w * h; s++) {
+    if (seen[s] || d[s * 4 + 3] > 40) continue;
+    let x0 = w, x1 = 0, y0 = h, y1 = 0, n = 0; const st = [s]; seen[s] = 1;
+    while (st.length) {
+      const p = st.pop(), x = p % w, y = (p / w) | 0; n++;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < w * h && !seen[q] && d[q * 4 + 3] <= 40) { seen[q] = 1; st.push(q); }
+    }
+    if (n > w * h * 0.015) out.push({ x: Math.max(0, x0 - 1) / w, y: Math.max(0, y0 - 1) / h, w: (Math.min(w, x1 + 2) - Math.max(0, x0 - 1)) / w, h: (Math.min(h, y1 + 2) - Math.max(0, y0 - 1)) / h });
+  }
+  out.sort((a, b) => (Math.abs(a.y - b.y) > Math.min(a.h, b.h) * 0.4 ? a.y - b.y : a.x - b.x));
+  return { list: out.slice(0, 8), ratio: im.naturalWidth / im.naturalHeight };
+}
+
 export const layoutsOf = (c) => ({ ...LAYOUTS, ...Object.fromEntries((c.custom || []).map((l) => [l.id, l])) });
 
 export const FILTERS = {
@@ -103,9 +142,12 @@ async function caption(g, b, c, over, H) {
 export const fonts = () => Promise.all(['700 40px Pacifico', '700 40px "Playfair Display"', '700 40px Bricolage', '600 40px Bricolage', '700 40px "Berkshire Swash"', '700 40px "Mountains of Christmas"'].map((f) => document.fonts.load(f)));
 
 // Compone il foglio da stampare. shots: canvas o bitmap già pronti.
-export async function compose(layoutId, shots, c, filter = 'nessuno') {
+export async function compose(layoutId, shots, base, filter = 'nessuno') {
   await fonts();
-  const L = layoutsOf(c)[layoutId] || LAYOUTS.singola;
+  const L = typeof layoutId === 'object' ? layoutId : layoutsOf(base)[layoutId] || LAYOUTS.singola;
+  const own = L.style || {}, c = { ...base, ...own }; // ogni modello può avere il suo aspetto
+  const logo = L.logoBox && c.logo && (await image(assetUrl(c.logo)));
+  if (logo) c.logo = '';
   const W = L.strip ? L.w / 2 : L.w, H = L.h, k = L.strip ? 2 : 1; // la striscia va sul telefono a misura doppia
   const one = canvas(W * k, H * k);
   const g = one.getContext('2d');
@@ -123,8 +165,12 @@ export async function compose(layoutId, shots, c, filter = 'nessuno') {
     g.restore();
     if (c.border && !L.over) { g.lineWidth = c.border * (W < 1000 ? 0.8 : 1.3); g.strokeStyle = c.ink; shape(); g.stroke(); }
   });
+  // La cornice del modello sta sotto la scritta e il logo, così restano leggibili
+  const mine = own.overlay && (await image(assetUrl(own.overlay)));
+  if (mine) g.drawImage(mine, 0, 0, L.strip && mine.naturalWidth / mine.naturalHeight > 0.5 ? L.w : W, H);
   await dress(g, W, H, c, L.text, L.over);
-  const ov = L.w > L.h ? c.overlayL : c.overlayP;
+  if (logo) contain(g, logo, L.logoBox);
+  const ov = own.overlay !== undefined ? '' : L.w > L.h ? c.overlayL : c.overlayP;
   const ovi = ov && (await image(assetUrl(ov)));
   if (ovi) g.drawImage(ovi, 0, 0, L.w, L.h);
   if (!L.strip) return { print: one, share: one };

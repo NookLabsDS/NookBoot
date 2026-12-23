@@ -1,4 +1,4 @@
-import { THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, frame, scene, family, fonts, backdrops, backdrop, Chroma } from './render.js';
+import { arrange, holes, THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, frame, scene, family, fonts, backdrops, backdrop, Chroma } from './render.js';
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -441,12 +441,12 @@ async function leave() {
   run++; clearTimeout(idle); inGuest = false; frozen = false; guest.hidden = true; count.hidden = true; $('#operator').hidden = false;
   await api.kiosk(false); I = await api.info(); await previewBackdrop(); openTab(tab);
 }
-$('#start').onclick = enter;
+$('#start').onclick = () => { commit(); return enter(); };
 // Chiudere il programma: due tocchi, così non succede per sbaglio
 let quitT;
 $('#quit').onclick = async (e) => {
   const b = e.currentTarget;
-  if (b.classList.contains('sure')) { await flush(); return api.quit(); }
+  if (b.classList.contains('sure')) { commit(); await flush(); return api.quit(); }
   b.classList.add('sure'); b.textContent = 'Tocca ancora per chiudere'; clearTimeout(quitT);
   quitT = setTimeout(() => { b.classList.remove('sure'); b.textContent = 'Chiudi il programma'; }, 4000);
 };
@@ -470,7 +470,7 @@ async function checkUpdate(manual) {
 upBtn.onclick = async () => {
   if (!upFound) return checkUpdate(true);
   if (upFound.full) { toast('Questa versione cambia anche il motore: scarica lo zip completo da GitHub', 9000); return api.openRelease(); }
-  upBusy = true; upBtn.disabled = true; $('#start').disabled = true; upBtn.textContent = 'Scarico…';
+  upBusy = true; upBtn.disabled = true; $('#start').disabled = true; upBtn.textContent = 'Scarico…'; commit();
   await flush();
   const r = await api.updateInstall();
   if (r.ok) { upBtn.textContent = 'Riavvio…'; return; }
@@ -550,22 +550,22 @@ const TABS = {
   }],
   grafica: ['Grafica', async () => {
     const lay = el('div', { className: 'row' });
-    for (const [k, l] of Object.entries(layoutsOf(C))) lay.append(el('button', { className: 'pick' + (C.layouts.includes(k) ? ' on' : ''), onclick: () => {
+    for (const [k, l] of Object.entries(layoutsOf(C))) lay.append(el('div', { className: 'model' }, el('button', { className: 'pick' + (C.layouts.includes(k) ? ' on' : ''), onclick: () => {
       const has = C.layouts.includes(k); if (has && C.layouts.length === 1) return toast('Serve almeno un formato');
       const v = has ? C.layouts.filter((x) => x !== k) : [...C.layouts, k]; layoutShown = has ? 0 : v.length - 1; set('layouts', v, { redraw: true });
-    } }, thumb((await compose(k, [], C))[C.printOn ? 'print' : 'share'], 240), l.label));
+    } }, thumb((await compose(k, [thumbShot], C)).share, 240), l.label), btn('Modifica', () => editLayout(k), 'btn')));
     await fonts();
-    for (const [k, t] of Object.entries(THEMES)) themePics[k] = thumb((await compose('singola', [thumbShot], { ...C, ...t, theme: k, logo: '', background: '', overlayL: '' })).print, 240);
+    for (const [k, t] of Object.entries(THEMES)) themePics[k] = thumb((await compose(LAYOUTS.singola, [thumbShot], { ...C, ...t, theme: k, logo: '', background: '', overlayL: '' })).print, 240);
     const themes = el('div', { className: 'row' }, ...Object.entries(THEMES).map(([k, t]) => { const s = el('div', { className: 'sw', textContent: 'Aa' }); s.replaceChildren(themePics[k] || 'Aa'); return el('button', { className: 'pick' + (C.theme === k ? ' on' : ''), onclick: () => { const { label, ...v } = t; for (const [a, b] of Object.entries(v)) { C[a] = b; pending[a] = b; } set('theme', k, { redraw: true }); applyTheme(); } }, s, t.label); }));
-    return [...head('Grafica', 'Parti da un tema, poi cambia quello che vuoi. A destra vedi subito il risultato.'), row('Tema', themes),
+    return [...head('Grafica', 'Qui sotto cambi ogni modello da solo. Più giù trovi il tema generale, che vale per tutto il resto.'),
+      row('Modelli', el('div', {}, lay, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Crea un modello', () => editLayout(), 'btn'))), 'Tocca un modello per mostrarlo o nasconderlo agli ospiti: quelli attivi hanno il bordo verde. Modifica cambia sfondo, cornice, logo e numero di foto.'),
+      row('Tema generale', themes),
       row('Titolo', text('eventName')), row('Seconda riga', text('eventSub')), row('Scrivi la data', tick2('date')),
       row('Carattere del titolo', select('font', Object.entries(FONTS).map(([k, f]) => [k, f[0]]))), row('Grandezza del titolo', range('titleSize', 50, 130)),
       row('Decorazione', select('decor', Object.entries(DECOR))),
       row('Colore sfondo', color('bg')), row('Colore scritte', color('ink')), row('Colore dettagli', color('accent')), row('Colore rami e abeti', color('deco'), 'Vale anche per una parte di coriandoli e fuochi.'),
       row('Bordo delle foto', range('border', 0, 24), 'Tutto a sinistra: nessun bordo.'), row('Angoli tondi', tick2('round')),
       row('Frase iniziale', text('homeText'), 'Sotto il titolo, sulla schermata iniziale. Vuota: non compare.'), row('Frase sotto il QR', text('qrText')), row('Saluto finale', text('thanksText')),
-      row('Formati', lay, 'Scegli uno o più formati: se sono più di uno, decide l\'ospite.'),
-      row('Modelli tuoi', el('div', { className: 'row' }, btn('Crea un modello', () => editLayout(), 'btn'), ...C.custom.map((l) => btn('Modifica ' + l.label, () => editLayout(l), 'btn'))), 'Disegni tu dove vanno le foto e la scritta.'),
       row('Logo', imgPick('logo')), row('Immagine di sfondo', imgPick('background')),
       row('Cornice orizzontale', imgPick('overlayL'), 'PNG trasparente 1800 x 1200, sopra le foto.'), row('Cornice verticale e strisce', imgPick('overlayP'), 'PNG trasparente 1200 x 1800.')];
   }],
@@ -612,67 +612,139 @@ const TABS = {
       el('div', { className: 'shots' }, ...list.slice(0, 200).map((s) => el('figure', {}, mediaEl(s.files[0]), el('figcaption', {}, MODES[s.type] + ' ' + new Date(s.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }), btn('Cestina', async () => { await api.deleteSession(s.id); openTab('scatti'); })))))];
   }],
 };
-// Editor dei modelli: riquadri da trascinare e ridimensionare, in pixel di stampa
-function editLayout(src) {
-  tabRun++;
-  const L = src ? structuredClone(src) : { id: 'm' + Date.now(), label: 'Modello ' + (C.custom.length + 1), w: 1800, h: 1200, photos: [{ x: 60, y: 60, w: 820, h: 547 }, { x: 920, y: 60, w: 820, h: 547 }], text: { x: 60, y: 900, w: 1680, h: 240 } };
-  const board = el('div', { className: 'board' });
-  let sel = 0;
-  const snap = (v) => Math.round(v / 10) * 10, lim = (v, a, b) => Math.max(a, Math.min(b, v));
-  const item = (k) => (k === 'text' ? L.text : L.photos[k]);
+// Editor dei modelli: riquadri da trascinare sopra l'anteprima vera, in pixel di stampa
+let editing = null; // salva il modello aperto, se è stato toccato
+const commit = () => { const f = editing; editing = null; f?.(); };
+const FORMS = { o: ['Orizzontale', 1800, 1200], v: ['Verticale', 1200, 1800], s: ['Striscia', 1200, 1800] };
+function editLayout(id) {
+  commit(); tabRun++;
+  const src = id && layoutsOf(C)[id], builtin = LAYOUTS[id];
+  const L = src ? { id, ...structuredClone(src) } : { id: 'm' + Date.now(), label: 'Modello ' + (C.custom.filter((x) => !LAYOUTS[x.id]).length + 1), w: 1800, h: 1200, photos: [], text: { x: 60, y: 960, w: 1680, h: 200 } };
+  if (!src) arrange(L, 2);
+  const st = (L.style ||= {}), val = (k) => (k in st ? st[k] : C[k]);
+  const board = el('div', { className: 'board' }), boxes = el('div', { className: 'boxes' }), pic = el('div'), form = el('div'), look = el('div');
+  board.append(pic, boxes);
+  let sel = 0, drawT, turnN = 0;
+  const ew = () => (L.strip ? L.w / 2 : L.w), snap = (v) => Math.round(v / 10) * 10, lim = (v, a, b) => Math.max(a, Math.min(b, v));
+  const item = (k) => (k === 'text' ? L.text : k === 'logo' ? L.logoBox : L.photos[k]);
+  const save = () => {
+    editing = null; L.label = L.label.trim() || 'Modello';
+    set('custom', C.custom.some((x) => x.id === L.id) ? C.custom.map((x) => (x.id === L.id ? L : x)) : [...C.custom, L]);
+    if (!C.layouts.includes(L.id)) set('layouts', [...C.layouts, L.id]);
+    layoutShown = C.layouts.indexOf(L.id);
+  };
+  const paint = async () => {
+    const n = ++turnN, o = (await compose(L, [treat(sample, 1200)], C)).share;
+    if (n !== turnN) return;
+    pic.replaceChildren(thumb(o, 1000)); $('#sheet').replaceChildren(thumb(o, 600));
+  };
+  const changed = () => { editing = save; clearTimeout(drawT); drawT = setTimeout(paint, 60); };
   function draw() {
-    board.style.aspectRatio = `${L.w}/${L.h}`; board.style.width = L.w > L.h ? '100%' : '62%'; board.style.background = C.bg; board.style.color = C.ink;
-    board.replaceChildren(...[...L.photos.keys(), ...(L.text ? ['text'] : [])].map((k) => {
-      const b = item(k), d = el('div', { className: 'box' + (k === sel ? ' on' : '') + (k === 'text' ? ' txt' : ''), textContent: k === 'text' ? 'Scritta' : 'Foto ' + (k + 1) });
-      const place = () => Object.assign(d.style, { left: (b.x / L.w) * 100 + '%', top: (b.y / L.h) * 100 + '%', width: (b.w / L.w) * 100 + '%', height: (b.h / L.h) * 100 + '%' });
+    board.style.aspectRatio = `${ew()}/${L.h}`; board.style.width = L.strip ? '40%' : L.w > L.h ? '100%' : '62%';
+    boxes.replaceChildren(...[...L.photos.keys(), ...(L.text ? ['text'] : []), ...(L.logoBox && val('logo') ? ['logo'] : [])].map((k) => {
+      const b = item(k), d = el('div', { className: 'box' + (k === sel ? ' on' : '') + (typeof k === 'string' ? ' txt' : '') }, el('span', { textContent: k === 'text' ? 'Scritta' : k === 'logo' ? 'Logo' : 'Foto ' + (k + 1) }));
+      const place = () => Object.assign(d.style, { left: (b.x / ew()) * 100 + '%', top: (b.y / L.h) * 100 + '%', width: (b.w / ew()) * 100 + '%', height: (b.h / L.h) * 100 + '%' });
       place();
       const grip = el('i'); d.append(grip);
       d.onpointerdown = (e) => {
-        e.preventDefault(); sel = k; board.querySelectorAll('.box').forEach((x) => x.classList.toggle('on', x === d));
-        const size = e.target === grip, z = L.w / board.clientWidth, s = { ...b }, x0 = e.clientX, y0 = e.clientY;
+        e.preventDefault(); sel = k; boxes.querySelectorAll('.box').forEach((x) => x.classList.toggle('on', x === d));
+        const size = e.target === grip, z = ew() / board.clientWidth, s = { ...b }, x0 = e.clientX, y0 = e.clientY;
+        let moved = false;
         d.setPointerCapture(e.pointerId);
         d.onpointermove = (m) => {
           const dx = (m.clientX - x0) * z, dy = (m.clientY - y0) * z;
-          if (size) { b.w = lim(snap(s.w + dx), 150, L.w - b.x); b.h = lim(snap(s.h + dy), 100, L.h - b.y); } else { b.x = lim(snap(s.x + dx), 0, L.w - b.w); b.y = lim(snap(s.y + dy), 0, L.h - b.h); }
+          if (!moved && Math.hypot(dx, dy) < 8) return;
+          moved = true;
+          if (size) { b.w = lim(snap(s.w + dx), 100, ew() - b.x); b.h = lim(snap(s.h + dy), 80, L.h - b.y); } else { b.x = lim(snap(s.x + dx), 0, ew() - b.w); b.y = lim(snap(s.y + dy), 0, L.h - b.h); }
+          if (typeof k === 'number') L.over = false;
           place();
         };
-        d.onpointerup = d.onpointercancel = () => { d.onpointermove = null; };
+        d.onpointerup = d.onpointercancel = () => { d.onpointermove = null; if (moved) changed(); };
       };
       return d;
     }));
   }
-  const add = () => {
-    if (L.photos.length >= 8) return toast('Al massimo 8 foto');
-    const n = L.photos.length; L.photos.push({ x: 40 + n * 40, y: 40 + n * 40, w: 600, h: 400 }); sel = n; draw();
+  const redo = () => { fields(); draw(); changed(); };
+  const textBox = () => (L.strip ? { x: 40, y: 1440, w: 520, h: 320 } : L.w > L.h ? { x: 60, y: 990, w: 1680, h: 190 } : { x: 60, y: 1460, w: 1080, h: 290 });
+  const setForm = (k) => {
+    [, L.w, L.h] = FORMS[k]; if (k === 's') L.strip = true; else delete L.strip;
+    if (L.text) L.text = textBox();
+    if (L.logoBox) L.logoBox = logoBox();
+    sel = 0; arrange(L, Math.min(L.photos.length, maxN())); redo();
   };
-  const del = () => {
-    if (sel === 'text') L.text = null;
-    else if (L.photos.length === 1) return toast('Serve almeno una foto');
-    else L.photos.splice(sel, 1);
-    sel = 0; draw();
+  const maxN = () => (L.strip ? 5 : 8);
+  const logoBox = () => ({ x: ew() - (L.strip ? 180 : 340), y: 40, w: L.strip ? 140 : 300, h: L.strip ? 100 : 200 });
+  const count = (d) => {
+    const n = L.photos.length + d;
+    if (n < 1) return toast('Serve almeno una foto');
+    if (n > maxN()) return toast(`Al massimo ${maxN()} foto in questo formato`);
+    if (L.over && L.text) L.text = textBox();
+    sel = 0; arrange(L, n); redo();
   };
-  const turn = () => {
-    const kx = L.h / L.w, ky = L.w / L.h; [L.w, L.h] = [L.h, L.w];
-    for (const b of [...L.photos, L.text].filter(Boolean)) { b.x = snap(b.x * kx); b.y = snap(b.y * ky); b.w = Math.min(snap(b.w * kx), L.w - b.x); b.h = Math.min(snap(b.h * ky), L.h - b.y); }
-    draw();
+  function fields() {
+    const f = L.strip ? 's' : L.w > L.h ? 'o' : 'v', shape = el('select', { onchange: (e) => setForm(e.target.value) }, ...Object.entries(FORMS).map(([k, v]) => el('option', { value: k, textContent: v[0] })));
+    shape.value = f;
+    form.replaceChildren(
+      row('Nome', el('input', { type: 'text', maxLength: 30, value: L.label, oninput: (e) => { L.label = e.target.value; editing = save; } })),
+      row('Formato', shape),
+      row('Quante foto', el('div', { className: 'row' }, btn('−', () => count(-1), 'btn pm'), el('output', { className: 'n', textContent: L.photos.length }), btn('+', () => count(1), 'btn pm'), btn('Rimetti in ordine', () => count(0), 'btn'), btn('A tutta pagina', () => { L.photos = [{ x: 0, y: 0, w: ew(), h: L.h }]; L.over = true; sel = 0; redo(); }, 'btn'))),
+      row('Scritta', el('input', { type: 'checkbox', checked: !!L.text, onchange: (e) => { L.text = e.target.checked ? textBox() : null; sel = 0; draw(); changed(); } }), 'Titolo, seconda riga e data. Toglila se la tua cornice ha già il testo.'));
+  }
+  // Aspetto solo di questo modello
+  const put = (k, v, again) => { st[k] = v; changed(); if (again) { looks(); draw(); } };
+  const img = (k, after) => {
+    const now = k === 'overlay' ? st.overlay : val(k);
+    return el('div', { className: 'row' }, now ? el('img', { src: assetUrl(now), style: 'height:46px;max-width:120px;object-fit:contain' }) : null,
+      btn(now ? 'Cambia' : 'Scegli immagine', async () => { const n = await api.pickImage(); if (!n) return; st[k] = n; await after?.(n); changed(); fields(); looks(); draw(); }, 'btn'),
+      now ? btn('Togli', () => put(k, '', true), 'btn') : null);
   };
-  const shape = () => { if (sel === 'text') return toast('Scegli prima una foto'); const b = L.photos[sel]; b.w = Math.min(b.w, L.w - b.x); b.h = Math.round((b.w * 2) / 3); if (b.y + b.h > L.h) { b.h = L.h - b.y; b.w = Math.round(b.h * 1.5); } draw(); };
-  const save = () => {
-    L.label = L.label.trim() || 'Modello';
-    set('custom', src ? C.custom.map((x) => (x.id === L.id ? L : x)) : [...C.custom, L]);
-    if (!C.layouts.includes(L.id)) set('layouts', [...C.layouts, L.id]);
-    layoutShown = C.layouts.indexOf(L.id); openTab('grafica');
+  const frameIn = async (n) => {
+    const h = await holes(assetUrl(n));
+    st.decor = 'nessuna'; st.border = 0; st.round = false;
+    if (!h) return;
+    if (!h.list.length) return toast('Questa immagine non ha parti trasparenti: copre le foto. Usala come sfondo, oppure scegli un PNG trasparente.', 9000);
+    [, L.w, L.h] = FORMS[h.ratio < 0.5 ? 's' : h.ratio > 1 ? 'o' : 'v']; if (h.ratio < 0.5) L.strip = true; else delete L.strip;
+    L.over = false; sel = 0;
+    L.photos = h.list.map((b) => ({ x: Math.round(b.x * ew()), y: Math.round(b.y * L.h), w: Math.round(b.w * ew()), h: Math.round(b.h * L.h) }));
+    if (L.text) L.text = textBox();
+    if (L.logoBox) L.logoBox = logoBox();
+    toast(h.list.length === 1 ? 'Cornice inserita: la foto va nella parte trasparente' : `Cornice inserita: ${h.list.length} foto messe nelle parti trasparenti`);
   };
+  function looks() {
+    const col = (k) => el('input', { type: 'color', value: val(k), oninput: (e) => put(k, e.target.value) });
+    const txt = (k) => el('input', { type: 'text', value: st[k] ?? '', placeholder: C[k], oninput: (e) => { if (e.target.value) st[k] = e.target.value; else delete st[k]; changed(); } });
+    const pick = (k, opts) => { const s = el('select', { onchange: (e) => put(k, e.target.value) }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t }))); s.value = val(k); return s; };
+    const theme = el('select', { onchange: (e) => {
+      const { label, ...t } = THEMES[e.target.value] || {};
+      for (const k of ['bg', 'ink', 'accent', 'deco', 'font', 'decor', 'border', 'round', 'theme']) delete st[k];
+      if (label) Object.assign(st, t, { theme: e.target.value });
+      looks(); changed();
+    } }, el('option', { value: '', textContent: 'Quello generale' }), ...Object.entries(THEMES).map(([k, t]) => el('option', { value: k, textContent: t.label })));
+    theme.value = st.theme || '';
+    look.replaceChildren(el('h1', { textContent: 'Aspetto di questo modello', style: 'font-size:20px;margin-top:26px' }),
+      row('Tema', theme, 'Quello che cambi qui vale solo per questo modello.'),
+      row('Immagine di sfondo', img('background'), 'Riempie il foglio, dietro alle foto.'), row('Colore sfondo', col('bg')),
+      row('Cornice', img('overlay', frameIn), 'PNG con le parti trasparenti: le foto ci vanno da sole. Misure: 1800 x 1200, 1200 x 1800, oppure 600 x 1800 per la striscia.'),
+      row('Logo', img('logo', () => { L.logoBox ||= logoBox(); sel = 'logo'; }), 'Poi trascinalo sul foglio dove vuoi.'),
+      row('Decorazione', pick('decor', Object.entries(DECOR))),
+      row('Bordo delle foto', el('input', { type: 'range', min: 0, max: 24, value: val('border'), oninput: (e) => put('border', +e.target.value) })),
+      row('Angoli tondi', el('input', { type: 'checkbox', checked: val('round'), onchange: (e) => put('round', e.target.checked) })),
+      row('Titolo', txt('eventName'), 'Vuoto: usa quello generale.'), row('Seconda riga', txt('eventSub')),
+      row('Carattere del titolo', pick('font', Object.entries(FONTS).map(([k, f]) => [k, f[0]]))),
+      row('Colore scritte', col('ink')), row('Colore dettagli', col('accent')), row('Colore rami e abeti', col('deco')));
+  }
   const drop = () => {
-    const v = C.layouts.filter((x) => x !== L.id); layoutShown = 0;
-    set('layouts', v.length ? v : ['singola']); set('custom', C.custom.filter((x) => x.id !== L.id)); openTab('grafica');
+    editing = null; const v = C.layouts.filter((x) => x !== L.id); layoutShown = 0;
+    if (!builtin) set('layouts', v.length ? v : ['singola']);
+    set('custom', C.custom.filter((x) => x.id !== L.id)); openTab('grafica');
   };
-  draw();
+  fields(); looks(); draw(); paint();
   $('#panel').scrollTop = 0;
-  $('#panel').replaceChildren(...head(src ? 'Modifica modello' : 'Nuovo modello', 'Trascina i riquadri per spostarli e tira l\'angolo in basso a destra per ingrandirli. Le foto si scattano in ordine di numero.'),
-    row('Nome', el('input', { type: 'text', maxLength: 30, value: L.label, oninput: (e) => { L.label = e.target.value; } })),
-    el('div', { className: 'row', style: 'margin:10px 0 16px' }, btn('Aggiungi foto', add, 'btn'), btn('Proporzioni 3:2', shape, 'btn'), btn('Gira il foglio', turn, 'btn'), btn('Rimetti la scritta', () => { L.text ||= { x: 60, y: L.h - 280, w: L.w - 120, h: 220 }; sel = 'text'; draw(); }, 'btn'), btn('Togli il riquadro scelto', del, 'btn')),
-    board, el('div', { className: 'row', style: 'margin-top:18px' }, btn('Salva modello', save, 'go'), btn('Annulla', () => openTab('grafica'), 'btn'), src ? btn('Elimina modello', drop, 'btn') : null));
+  $('#panel').replaceChildren(...head(src ? 'Modifica: ' + L.label : 'Nuovo modello', 'Trascina i riquadri per spostarli e tira l\'angolo in basso a destra per ingrandirli. Le foto si scattano in ordine di numero.'),
+    el('div', { className: 'row bar' }, btn('Salva modello', () => { save(); openTab('grafica'); toast('Modello salvato'); }, 'go'), btn('Annulla', () => { editing = null; openTab('grafica'); sheetSoon(); }, 'btn'),
+      src ? btn('Fanne una copia', () => { const c = structuredClone(L); commit(); c.id = 'm' + Date.now(); c.label = (L.label + ' 2').slice(0, 30); set('custom', [...C.custom, c]); editLayout(c.id); toast('Stai modificando la copia'); }, 'btn') : null,
+      builtin && C.custom.some((x) => x.id === id) ? btn('Torna all\'originale', drop, 'btn') : null, src && !builtin ? btn('Elimina modello', drop, 'btn') : null),
+    form, board, look);
   oskMode();
 }
 
@@ -731,6 +803,7 @@ addEventListener('keydown', (e) => { if (e.isTrusted && oskIn) oskClose(); }); /
 
 let tab = 'evento', tabRun = 0;
 async function openTab(t) {
+  commit();
   const same = t === tab, top = $('#panel').scrollTop, n = ++tabRun; tab = t;
   $('#tabs').replaceChildren(...Object.entries(TABS).map(([k, [l]]) => btn(l, () => openTab(k), k === t ? 'on' : '')));
   await flush();
