@@ -16,10 +16,10 @@ const DEFAULTS = {
   eventName: 'Buon Natale', eventSub: 'Natale 2026', subOn: true, date: true,
   modes: { photo: true, gif: true, boomerang: true, video: true },
   source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
-  countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 60, sounds: true, filters: true, gallery: true, pin: '1234', osk: true,
+  countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 60, sounds: true, volume: 80, voice: true, cheeseText: 'Sorridi! Cheese!', cheeseAt: 3, startText: 'Guardate l\'obiettivo!', readyText: 'Che bella foto!', countSound: 'bip', shotSound: 'otturatore', readyMusic: 'jingle', filters: true, gallery: true, pin: '1234', osk: true,
   custom: [],
   layouts: ['strisce', 'singola', 'griglia'],
-  theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', deco: '#2f7a4f', font: 'Pacifico', titleSize: 100, decor: 'ghirlanda', border: 6, round: false,
+  theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', deco: '#2f7a4f', titleColor: '', subColor: '', font: 'Pacifico', titleSize: 100, decor: 'ghirlanda', border: 6, round: false,
   homeText: 'Scegli, sorridi e porta la foto sul telefono', qrText: 'Inquadra e scarica', thanksText: 'Grazie!',
   logo: '', background: '', overlayL: '', overlayP: '',
   chroma: false, keyAuto: true, bdGuest: true, bdFixed: 'bosco', bdOff: [], keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
@@ -105,7 +105,7 @@ app.whenReady().then(async () => {
 // ---------- impostazioni ----------
 const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => fn(...a));
 
-const info = () => ({ version: updater.VERSION, cfg, base: base(), eventDir: eventDir(), count: db.length, prints: db.reduce((n, s) => n + (s.prints || 0), 0), addresses: addresses(), shareError: share.error });
+const info = () => ({ version: updater.VERSION, portable: updater.portable(), cfg, base: base(), eventDir: eventDir(), count: db.length, prints: db.reduce((n, s) => n + (s.prints || 0), 0), addresses: addresses(), shareError: share.error });
 handle('info', info);
 handle('save-cfg', async (patch) => {
   const before = { ...cfg };
@@ -144,7 +144,8 @@ handle('kiosk', (on) => {
 
 // ---------- aggiornamenti ----------
 let found = null;
-handle('update-ready', () => updater.confirm());
+handle('update-ready', () => { updater.confirm(); updater.desktopIcon(); });
+handle('desktop-icon', () => updater.desktopIcon(true));
 handle('update-check', async () => { found = null; const r = await updater.check(cfg.repo); if (r.version) found = r; return r; });
 handle('update-install', async () => {
   if (!found || found.full) return { ok: false, error: 'Nessun aggiornamento da installare' };

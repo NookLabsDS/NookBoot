@@ -129,10 +129,15 @@ async function caption(g, b, c, over, H) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const plain = !over || snow || c.decor === 'maglione';
-  g.fillStyle = snow ? c.bg : plain ? c.ink : '#fff';
-  if (!plain) { g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 24; }
+  const bright = (x) => { const n = parseInt(x.slice(1), 16); return (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 > (c.titleColor || c.subColor ? 110 : 140); };
+  const title = c.titleColor || (snow ? c.bg : plain ? c.ink : '#ffffff');
+  const second = c.subColor || (snow ? c.accent : plain && (c.photoBg || ['natale', 'luci', 'capodanno'].includes(c.theme)) ? c.accent : title);
+  // sopra le foto l'ombra ha il tono opposto alla scritta
+  const shadow = (x) => { if (!plain) { g.shadowColor = bright(x) ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.9)'; g.shadowBlur = 24; } g.fillStyle = x; };
+  shadow(title);
+  if (!plain) { /* basta l'ombra */ }
   else if (c.photoBg) { // su un'immagine un alone del tono opposto stacca le lettere
-    const n = parseInt(c.ink.slice(1), 16), light = (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 > 140;
+    const light = bright(title);
     g.save(); g.filter = `blur(${Math.round(b.h * 0.13)}px)`; g.globalAlpha = 0.62; g.fillStyle = light ? '#000' : '#fff';
     const m = Math.min(b.w * 0.94, b.h * 5); g.fillRect(b.x + (b.w - m) / 2, b.y + b.h * 0.12, m, b.h * 0.76); g.restore();
     g.shadowColor = light ? 'rgba(0,0,0,.85)' : 'rgba(255,255,255,.95)'; g.shadowBlur = 14;
@@ -152,7 +157,7 @@ async function caption(g, b, c, over, H) {
   let y = box.y + (box.h - total) / 2 + ts * 0.72;
   g.fillText(c.eventName, cx, y);
   y += ts * 0.73 + subS * 0.66;
-  if (snow) g.fillStyle = c.accent; else if (plain && (c.photoBg || ['natale', 'luci', 'capodanno'].includes(c.theme))) g.fillStyle = c.accent;
+  shadow(second);
   for (const l of lines) { fit(g, l, 600, 'Bricolage', subS, box.w); g.fillText(l, cx, y); y += subS * 1.35; }
   g.restore();
 }

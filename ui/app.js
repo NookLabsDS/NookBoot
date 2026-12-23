@@ -1,4 +1,5 @@
 import { STOCK, stockUrl, stockItem, formOf } from './stock.js';
+import { PHRASES, COUNT, SHOT, MUSIC, tickSound, shotSound, music, italian, phrase, say, hush } from './sounds.js';
 import { arrange, holes, THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, frame, scene, family, fonts, backdrops, backdrop, Chroma } from './render.js';
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 
@@ -91,14 +92,7 @@ async function takePhoto() {
 }
 
 // ============ suoni ============
-let ac;
-function beep(f, d = 0.12) {
-  if (!C.sounds) return;
-  ac ||= new AudioContext();
-  const o = ac.createOscillator(), g = ac.createGain();
-  o.frequency.value = f; g.gain.setValueAtTime(0.18, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + d);
-  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
-}
+// i suoni stanno in sounds.js
 
 // ============ schermate ospiti ============
 const guest = $('#guest'), screen = $('#screen'), count = $('#count');
@@ -163,7 +157,7 @@ function decorate(mode) {
 addEventListener('resize', () => { if (inGuest) decorate(guest.className); });
 
 function home() {
-  run++; frozen = false; count.hidden = true; setBackdrop(null);
+  run++; frozen = false; count.hidden = true; hush(); setBackdrop(null);
   const ms = Object.keys(MODES).filter((m) => C.modes[m]);
   show('home', el('h1', { textContent: C.eventName }), C.homeText ? el('p', { textContent: C.homeText }) : null,
     el('div', { className: 'big' }, ...ms.map((m) => btn(MODES[m], () => begin(m)))),
@@ -212,19 +206,26 @@ async function begin(mode) {
 }
 function thumb(src, w) { const [a, b] = [src.naturalWidth || src.width, src.naturalHeight || src.height]; const c = canvas(w, (w * b) / a); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c; }
 
-async function countdown(n, id) {
+// La frase si dice e si scrive qualche secondo prima dello scatto, così c'è il tempo di mettersi in posa
+async function countdown(n, id, words = phrase(C.cheeseText), start = '') {
   count.hidden = false; count.className = '';
-  for (let i = n; i > 0; i--) { count.textContent = i; beep(i === 1 ? 880 : 620); await sleep(1000); check(id); }
-  count.className = 'word'; count.textContent = 'Sorridi!';
+  const at = Math.min(n, C.cheeseAt), word = el('div', { className: 'say' });
+  if (start && n - at >= 2) say(C, start);
+  for (let i = n; i > 0; i--) {
+    if (i === at && words) { word.textContent = words; say(C, words); }
+    count.replaceChildren(el('div', { textContent: i }), word); tickSound(C, i === 1);
+    await sleep(1000); check(id);
+  }
+  count.className = 'word'; count.textContent = 'Fermi così!';
 }
-function flash() { const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); beep(1200, 0.2); }
+function flash() { const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); shotSound(C); }
 
 async function photoFlow(id, layout) {
   const n = layoutsOf(C)[layout].photos.length, shots = [];
   for (let i = 0; i < n; i++) {
     frozen = false;
     show('shooting', el('div', { className: 'pill', textContent: n > 1 ? `Foto ${i + 1} di ${n}` : 'Guarda l\'obiettivo' }));
-    await countdown(i ? C.nextCountdown : C.countdown, id);
+    await countdown(i ? C.nextCountdown : C.countdown, id, undefined, i ? '' : C.startText);
     const pic = await takePhoto(); check(id);
     flash(); count.hidden = true;
     const c = treat(pic, 2400); pic.close?.(); shots.push(c);
@@ -254,13 +255,13 @@ async function gifFlow(id, mode) {
   if (mode === 'gif') {
     for (let i = 0; i < 4; i++) {
       show('shooting', el('div', { className: 'pill', textContent: `Cambia posa: ${i + 1} di 4` }));
-      await countdown(i ? 2 : C.countdown, id);
+      await countdown(i ? 2 : C.countdown, id, i ? 'Cambia posa!' : undefined, i ? '' : C.startText);
       frames.push(snap()); flash(); count.hidden = true; await sleep(350); check(id);
     }
   } else {
     show('shooting', el('div', { className: 'pill', textContent: 'Preparati a muoverti!' }));
-    await countdown(C.countdown, id);
-    count.textContent = 'Muoviti!'; beep(1200, 0.2);
+    await countdown(C.countdown, id, 'Pronti a muovervi!', C.startText);
+    count.textContent = 'Muoviti!'; shotSound(C);
     show('shooting', el('div', { className: 'pill rec', textContent: 'Boomerang' }));
     for (let i = 0; i < 20; i++) { const t = performance.now(); frames.push(snap()); if (i === 6) count.hidden = true; await sleep(Math.max(0, 90 - (performance.now() - t))); check(id); }
   }
@@ -278,8 +279,8 @@ async function videoFlow(id) {
   const stream = c.captureStream(25), fr = await frame(w, h, C);
   try {
     show('shooting', el('div', { className: 'pill', textContent: `Video di ${C.videoSeconds} secondi` }));
-    await countdown(C.countdown, id);
-    count.textContent = 'Azione!';
+    await countdown(C.countdown, id, 'Pronti per il video!', C.startText);
+    count.textContent = 'Azione!'; hush(); // la voce non deve finire nel video
     const type = ['video/mp4;codecs=avc1.4D401F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,opus', 'video/mp4', 'video/webm;codecs=vp8,opus'].find((t) => MediaRecorder.isTypeSupported(t));
     const draw = () => { treat(live.src, 0, c); g.drawImage(fr, 0, 0); };
     draw();
@@ -320,6 +321,7 @@ async function review(id, r) {
     saved = await api.saveSession({ id: saved?.id, type: r.mode, files });
   };
   await build(); check(id);
+  music(C); if (C.readyText) setTimeout(() => { if (id === run) say(C, C.readyText); }, C.readyMusic ? 2400 : 0);
   const done = btn('Fine', () => thanks(id)), again = btn('Rifai', async () => { const s = saved; begin(r.mode); if (s) api.deleteSession(s.id); }, 'sec');
   const side = el('div', { className: 'side' }, el('h2', { textContent: { photo: 'Che bella foto!', gif: 'La tua GIF è pronta', boomerang: 'Il tuo boomerang è pronto', video: 'Il tuo video è pronto' }[r.mode] }));
   if (r.mode === 'photo') {
@@ -449,7 +451,7 @@ async function enter() {
 }
 async function leave() {
   guard();
-  run++; clearTimeout(idle); inGuest = false; frozen = false; guest.hidden = true; count.hidden = true; $('#operator').hidden = false;
+  run++; clearTimeout(idle); inGuest = false; frozen = false; hush(); guest.hidden = true; count.hidden = true; $('#operator').hidden = false;
   await api.kiosk(false); I = await api.info(); await previewBackdrop(); openTab(tab);
 }
 $('#start').onclick = () => { commit(); return enter(); };
@@ -465,7 +467,7 @@ $('#quit').onclick = async (e) => {
 // ============ aggiornamenti ============
 const upBtn = $('#update');
 let upFound = null, upBusy = false;
-$('#ver').textContent = 'Versione ' + I.version;
+$('#ver').textContent = 'Versione ' + I.version + (I.portable ? ' · da installare' : '');
 function upIdle() { upFound = null; upBtn.className = ''; upBtn.textContent = 'Cerca aggiornamenti'; }
 async function checkUpdate(manual) {
   if (upBusy) return;
@@ -509,6 +511,19 @@ const num = (k, min, max) => {
 const tick2 = (k, after) => el('input', { type: 'checkbox', checked: C[k], onchange: (e) => { set(k, e.target.checked); after?.(); } });
 const range = (k, min, max) => el('input', { type: 'range', min, max, value: C[k], oninput: (e) => set(k, +e.target.value) });
 const color = (k) => el('input', { type: 'color', value: C[k], oninput: (e) => { set(k, e.target.value); } });
+// Colori grandi da toccare; "Auto" lascia scegliere al programma
+const TINTS = ['#ffffff', '#fff1cf', '#f0c869', '#ffb84d', '#e2574c', '#8c1c2b', '#ef8fb0', '#7fc99a', '#1f6b4a', '#8ec5ea', '#1f4e8c', '#12304a', '#5a3510', '#111111'];
+function tints(value, put) {
+  const box = el('div', { className: 'row tints' });
+  const draw = (v) => box.replaceChildren(
+    el('button', { textContent: 'Auto', className: v ? '' : 'on', onclick: () => go('') }),
+    ...TINTS.map((t) => el('button', { className: v === t ? 'on' : '', style: 'background:' + t, ariaLabel: t, onclick: () => go(t) })),
+    el('input', { type: 'color', value: v || '#ffffff', oninput: (e) => put(e.target.value), onchange: (e) => go(e.target.value) }));
+  const go = (v) => { put(v); draw(v); };
+  draw(value);
+  return box;
+}
+const TITLE = 'Colore del titolo', SUB = 'Colore seconda riga e data';
 const select = (k, opts, after) => { const s = el('select', { onchange: async (e) => { set(k, e.target.value); await flush(); after?.(); } }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t }))); s.value = C[k]; if (s.selectedIndex < 0) s.selectedIndex = 0; return s; };
 const imgPick = (k) => el('div', { className: 'row' }, C[k] ? el('img', { src: assetUrl(C[k]), style: 'height:46px;max-width:120px;object-fit:contain' }) : null,
   btn(C[k] ? 'Cambia' : 'Scegli immagine', async () => {
@@ -558,9 +573,10 @@ const TABS = {
     row('Cosa possono fare', el('div', { className: 'row' }, ...Object.entries(MODES).map(([m, t]) => el('label', { className: 'row', style: 'gap:7px;font-weight:400;margin-right:12px' }, el('input', { type: 'checkbox', checked: C.modes[m], onchange: (e) => set('modes', { ...C.modes, [m]: e.target.checked }) }), t)))),
     row('Conto alla rovescia', num('countdown', 1, 15), 'Secondi prima del primo scatto.'), row('Tra uno scatto e l\'altro', num('nextCountdown', 1, 10)),
     row('Durata video', num('videoSeconds', 3, 60), 'In secondi.'), row('Torna alla home dopo', num('reviewSeconds', 10, 300), 'Secondi senza tocchi sulla schermata finale.'),
-    row('Filtri foto', tick2('filters')), row('Galleria per gli ospiti', tick2('gallery'), 'Se la attivi, tutti possono vedere e scaricare gli scatti di tutti.'), row('Suoni', tick2('sounds')),
+    row('Filtri foto', tick2('filters')), row('Galleria per gli ospiti', tick2('gallery'), 'Se la attivi, tutti possono vedere e scaricare gli scatti di tutti.'),
     row('PIN per uscire', el('input', { type: 'text', inputMode: 'numeric', maxLength: 8, value: C.pin, oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, ''); set('pin', e.target.value); } }), 'Vuoto: nessun PIN. Se lo dimentichi: tocca Esci e tieni premuta la scritta "PIN operatore" per 8 secondi.'),
     row('Tastiera a schermo', tick2('osk', oskMode), 'Compare quando tocchi un campo da scrivere.'),
+    row('Icona sul desktop', btn('Metti l\'icona', async () => toast(I.portable ? 'Prima tocca Installa sul PC, in basso a sinistra' : (await api.desktopIcon()) ? 'L\'icona NookBooth è sul desktop' : 'Non riesco a creare l\'icona', 6000), 'btn')),
     row('Aggiornamenti da GitHub', text('repo'), 'Nome utente e progetto, separati da una barra.')]],
   camera: ['Fotocamera', async () => {
     const devs = await navigator.mediaDevices.enumerateDevices().catch(() => []);
@@ -595,7 +611,8 @@ const TABS = {
       row('Titolo', text('eventName')), row('Mostra la seconda riga', tick2('subOn')), row('Seconda riga', text('eventSub')), row('Scrivi la data', tick2('date')),
       row('Carattere del titolo', select('font', Object.entries(FONTS).map(([k, f]) => [k, f[0]]))), row('Grandezza del titolo', range('titleSize', 50, 130)),
       row('Decorazione', select('decor', Object.entries(DECOR))),
-      row('Colore sfondo', color('bg')), row('Colore scritte', color('ink')), row('Colore dettagli', color('accent')), row('Colore rami e abeti', color('deco'), 'Vale anche per una parte di coriandoli e fuochi.'),
+      row(TITLE, tints(C.titleColor, (v) => set('titleColor', v))), row(SUB, tints(C.subColor, (v) => set('subColor', v)), 'Sui fogli. Auto segue il tema e resta leggibile sulle foto.'),
+      row('Colore sfondo', color('bg')), row('Colore scritte', color('ink'), 'Schermate degli ospiti, bordo delle foto e scritte in Auto.'), row('Colore dettagli', color('accent')), row('Colore rami e abeti', color('deco'), 'Vale anche per una parte di coriandoli e fuochi.'),
       row('Bordo delle foto', range('border', 0, 24), 'Tutto a sinistra: nessun bordo.'), row('Angoli tondi', tick2('round')),
       row('Frase iniziale', text('homeText'), 'Sotto il titolo, sulla schermata iniziale. Vuota: non compare.'), row('Frase sotto il QR', text('qrText')), row('Saluto finale', text('thanksText')),
       row('Logo', imgPick('logo')), row('Immagine di sfondo', imgPick('background')),
@@ -622,6 +639,25 @@ const TABS = {
       row('Tolleranza', range('keyTol', 5, 90), 'Alzala se resta del verde, abbassala se spariscono pezzi di persona.'), row('Morbidezza bordi', range('keySoft', 1, 50)),
       row('Gli ospiti scelgono lo sfondo', tick2('bdGuest'), 'Senza spunta si usa sempre lo sfondo toccato qui sotto.'),
       row('Sfondi', el('div', {}, box, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Aggiungi un\'immagine', async () => { const f = await api.pickImage(); if (!f) return; if (!C.backdrops.includes(f)) set('backdrops', [...C.backdrops, f]); set('chroma', true); set('bdFixed', 'f:' + f, { redraw: true }); }, 'btn'))), 'Tocca uno sfondo per vederlo nell\'anteprima a destra. Nascondi lo toglie dalla scelta degli ospiti.')];
+  }],
+  suoni: ['Suoni', async () => {
+    const v = italian(), own = C.cheeseText !== '*' && !PHRASES.includes(C.cheeseText);
+    const hear = (fn) => btn('Ascolta', () => { if (!C.sounds) return toast('I suoni sono spenti'); fn(); }, 'btn');
+    const voice = (t) => { if (!C.voice) return toast('La voce è spenta'); if (!say(C, phrase(t))) toast('Questo PC non ha una voce: suona un campanello', 5000); };
+    const pickPhrase = el('select', { onchange: (e) => set('cheeseText', e.target.value === '+' ? 'Un bel sorriso!' : e.target.value, { redraw: true }) },
+      ...[...PHRASES.map((p) => [p, p]), ['*', 'Una a caso ogni volta'], ['+', 'Scrivo io la frase']].map(([a, b]) => el('option', { value: a, textContent: b })));
+    pickPhrase.value = own ? '+' : C.cheeseText;
+    const line = (ctl, fn) => el('div', { className: 'row hear' }, ctl, hear(fn));
+    return [...head('Suoni', 'La voce parla qualche secondo prima dello scatto, così gli ospiti fanno in tempo a mettersi in posa.'),
+      row('Suoni accesi', tick2('sounds')), row('Volume', range('volume', 0, 100), 'Alza anche il volume di Windows.'),
+      row('Voce', tick2('voice'), v ? 'Voce di Windows: ' + v.name : 'Non trovo una voce italiana in Windows. Si aggiunge da Impostazioni, Data/ora e lingua, Voce.'),
+      row('Frase prima dello scatto', line(pickPhrase, () => voice(C.cheeseText)), 'Compare anche scritta sullo schermo.'), ...(own ? [row('La tua frase', text('cheeseText'))] : []),
+      row('Quanto prima', num('cheeseAt', 1, 10), 'Secondi prima dello scatto. Il conto alla rovescia si allunga nella scheda Evento.'),
+      row('Frase all\'inizio', line(text('startText'), () => voice(C.startText)), 'Quando parte il conto. Vuota: niente.'),
+      row('Frase alla fine', line(text('readyText'), () => voice(C.readyText)), 'Quando la foto è pronta. Vuota: niente.'),
+      row('Suono del conto', line(select('countSound', Object.entries(COUNT)), () => tickSound(C, false))),
+      row('Suono dello scatto', line(select('shotSound', Object.entries(SHOT)), () => shotSound(C))),
+      row('Musichetta alla fine', line(select('readyMusic', Object.entries(MUSIC)), () => music(C)))];
   }],
   stampa: ['Stampa', async () => {
     const pr = await api.printers().catch(() => []);
@@ -772,7 +808,7 @@ function editLayout(id) {
     const pick = (k, opts) => { const s = el('select', { onchange: (e) => put(k, e.target.value) }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t }))); s.value = val(k); return s; };
     const theme = el('select', { onchange: (e) => {
       const { label, ...t } = THEMES[e.target.value] || {};
-      for (const k of ['bg', 'ink', 'accent', 'deco', 'font', 'decor', 'border', 'round', 'theme']) delete st[k];
+      for (const k of ['bg', 'ink', 'accent', 'deco', 'font', 'decor', 'border', 'round', 'theme', 'titleColor', 'subColor']) delete st[k];
       if (label) Object.assign(st, t, { theme: e.target.value });
       looks(); changed();
     } }, el('option', { value: '', textContent: 'Quello generale' }), ...Object.entries(THEMES).map(([k, t]) => el('option', { value: k, textContent: t.label })));
@@ -786,8 +822,9 @@ function editLayout(id) {
       row('Bordo delle foto', el('input', { type: 'range', min: 0, max: 24, value: val('border'), oninput: (e) => put('border', +e.target.value) })),
       row('Angoli tondi', el('input', { type: 'checkbox', checked: val('round'), onchange: (e) => put('round', e.target.checked) })),
       row('Titolo', txt('eventName'), 'Vuoto: usa quello generale.'), row('Mostra la seconda riga', flag('subOn')), ...(val('subOn') ? [row('Seconda riga', txt('eventSub'))] : []), row('Mostra la data', flag('date')),
+      row(TITLE, tints(val('titleColor'), (v) => put('titleColor', v))), row(SUB, tints(val('subColor'), (v) => put('subColor', v)), 'Il riquadro in fondo apre tutti i colori.'),
       row('Carattere del titolo', pick('font', Object.entries(FONTS).map(([k, f]) => [k, f[0]]))),
-      row('Colore scritte', col('ink')), row('Colore dettagli', col('accent')), row('Colore rami e abeti', col('deco')));
+      row('Colore bordo foto', col('ink')), row('Colore dettagli', col('accent')), row('Colore rami e abeti', col('deco')));
   }
   const drop = () => {
     editing = null; const v = C.layouts.filter((x) => x !== L.id); layoutShown = 0;
