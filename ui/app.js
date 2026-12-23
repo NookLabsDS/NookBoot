@@ -106,6 +106,30 @@ const STOP = Symbol('stop');
 const check = (id) => { if (id !== run) throw STOP; };
 function show(mode, ...kids) { guest.className = mode; stage.className = (C.mirror ? 'mirror ' : '') + (mode === 'shooting' ? 'fit' : ''); screen.replaceChildren(...kids.filter(Boolean)); clearTimeout(idle); keyStart = null; }
 const backHome = (s) => { clearTimeout(idle); idle = setTimeout(home, s * 1000); };
+const press = (b, fn) => { b.onpointerdown = (e) => { if (e.button <= 0) fn(); }; b.onclick = (e) => { if (!e.detail) fn(); }; return b; }; // risponde appena si tocca, anche se il dito scivola
+// Se la schermata cambia mentre il dito è ancora giù, il resto del tocco non deve finire su ciò che appare sotto.
+let fingers = 0, shieldT;
+const shield = $('#shield');
+const unshield = () => { clearTimeout(shieldT); shieldT = setTimeout(() => { if (!fingers) shield.hidden = true; }, 150); };
+const guard = () => { shield.hidden = false; if (!fingers) unshield(); };
+addEventListener('pointerdown', () => { fingers = 1; }, true);
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { fingers = 0; unshield(); }, true);
+// A volte il browser riceve il tocco ma non lo trasforma in clic (dito che scivola, tocchi ravvicinati): lo completiamo noi.
+let touch = null, forced = null;
+const tappable = (e) => e.target.closest?.('button,input[type=checkbox]');
+addEventListener('pointerdown', (e) => { const b = tappable(e); touch = e.pointerType === 'touch' && b && !b.onpointerdown ? { b, x: e.clientX, y: e.clientY } : null; }, true);
+addEventListener('pointercancel', () => { touch = null; }, true);
+addEventListener('pointerup', (e) => {
+  const t = touch;
+  if (!t || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 30) { touch = null; return; }
+  setTimeout(() => { if (touch !== t) return; touch = null; if (t.b.isConnected && t.b.offsetParent) { forced = { b: t.b, at: performance.now() }; t.b.click(); } }, 120);
+}, true);
+addEventListener('click', (e) => {
+  if (!e.isTrusted) return;
+  touch = null;
+  if (forced && tappable(e) === forced.b && performance.now() - forced.at < 400) { e.preventDefault(); e.stopImmediatePropagation(); } // clic arrivato in ritardo
+  forced = null;
+}, true);
 const btn = (text, fn, cls = '') => el('button', { textContent: text, className: cls, onclick: fn });
 const MODES = { photo: 'Foto', gif: 'GIF', boomerang: 'Boomerang', video: 'Video' };
 
@@ -339,7 +363,7 @@ async function openShot(s) {
 
 // uscita operatore
 $('#exit').onclick = () => askPin();
-const exitHint = () => { $('#exitHint').textContent = 'Per tornare qui: tocca Esci in alto a sinistra o premi Esc' + (C.pin ? `, poi scrivi il PIN ${C.pin}.` : '.'); };
+const exitHint = () => { $('#exitHint').textContent = 'Per tornare qui: tocca Esci in alto a sinistra' + (C.pin ? `, poi scrivi il PIN ${C.pin}.` : '.'); };
 let taps = [];
 $('#corner').onclick = () => { taps = [...taps.filter((t) => Date.now() - t < 3000), Date.now()]; if (taps.length >= 5) { taps = []; askPin(); } };
 function askPin() {
@@ -357,8 +381,13 @@ function askPin() {
     d.textContent = '•'.repeat(v.length);
     if (v.length >= C.pin.length) bad = setTimeout(() => { v = ''; d.textContent = 'PIN sbagliato, riprova'; }, 1500);
   };
+  // Senza tastiera non c'è Alt+F4: tenere premuto il titolo per 8 secondi fa uscire anche senza PIN.
+  let hold;
+  const stopHold = () => clearTimeout(hold);
+  d.className = 'hold'; d.onpointerdown = () => { stopHold(); hold = setTimeout(leave, 8000); };
+  d.onpointerup = d.onpointercancel = d.onpointerleave = stopHold;
   const clear = () => { v = ''; clearTimeout(bad); d.textContent = 'PIN operatore'; };
-  show('solid', d, el('div', { className: 'big pad' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => btn(k, () => add('' + k))), btn('✕', home, 'sec'), btn(0, () => add('0')), btn('C', clear, 'sec')));
+  show('solid', d, el('div', { className: 'big pad' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => press(btn(k), () => add('' + k))), btn('✕', home, 'sec'), press(btn(0), () => add('0')), press(btn('C', null, 'sec'), clear)));
   pinKey = add; backHome(20);
 }
 let pinKey = null;
@@ -379,10 +408,19 @@ async function enter() {
   await api.kiosk(true); home();
 }
 async function leave() {
+  guard();
   run++; clearTimeout(idle); inGuest = false; frozen = false; guest.hidden = true; count.hidden = true; $('#operator').hidden = false;
   await api.kiosk(false); I = await api.info(); await previewBackdrop(); openTab(tab);
 }
 $('#start').onclick = enter;
+// Chiudere il programma: due tocchi, così non succede per sbaglio
+let quitT;
+$('#quit').onclick = async (e) => {
+  const b = e.currentTarget;
+  if (b.classList.contains('sure')) { await flush(); return api.quit(); }
+  b.classList.add('sure'); b.textContent = 'Tocca ancora per chiudere'; clearTimeout(quitT);
+  quitT = setTimeout(() => { b.classList.remove('sure'); b.textContent = 'Chiudi il programma'; }, 4000);
+};
 
 // ============ aggiornamenti ============
 const upBtn = $('#update');
@@ -422,7 +460,11 @@ function set(k, v, { now, redraw } = {}) {
 }
 const row = (label, ctl, hint) => el('div', { className: 'f' }, el('label', { textContent: label }), ctl, hint ? el('div', { className: 'hint', textContent: hint }) : null);
 const text = (k, o = {}) => el('input', { type: o.type || 'text', value: C[k], placeholder: o.ph || '', oninput: (e) => set(k, e.target.value) });
-const num = (k, min, max) => el('input', { type: 'number', min, max, value: C[k], onchange: (e) => { const v = Math.max(min, Math.min(max, Math.round(+e.target.value) || min)); e.target.value = v; set(k, v); } });
+const num = (k, min, max) => {
+  const put = (x) => { const v = Math.max(min, Math.min(max, Math.round(+x) || min)); i.value = v; set(k, v); };
+  const i = el('input', { type: 'number', min, max, value: C[k], onchange: () => put(i.value) });
+  return el('div', { className: 'row' }, btn('−', () => put(+i.value - 1), 'btn pm'), i, btn('+', () => put(+i.value + 1), 'btn pm'));
+};
 const tick2 = (k, after) => el('input', { type: 'checkbox', checked: C[k], onchange: (e) => { set(k, e.target.checked); after?.(); } });
 const range = (k, min, max) => el('input', { type: 'range', min, max, value: C[k], oninput: (e) => set(k, +e.target.value) });
 const color = (k) => el('input', { type: 'color', value: C[k], oninput: (e) => { set(k, e.target.value); } });
@@ -453,7 +495,8 @@ const TABS = {
     row('Conto alla rovescia', num('countdown', 1, 15), 'Secondi prima del primo scatto.'), row('Tra uno scatto e l\'altro', num('nextCountdown', 1, 10)),
     row('Durata video', num('videoSeconds', 3, 60), 'In secondi.'), row('Torna alla home dopo', num('reviewSeconds', 10, 300), 'Secondi senza tocchi sulla schermata finale.'),
     row('Filtri foto', tick2('filters')), row('Galleria per gli ospiti', tick2('gallery'), 'Se la attivi, tutti possono vedere e scaricare gli scatti di tutti.'), row('Suoni', tick2('sounds')),
-    row('PIN per uscire', el('input', { type: 'text', inputMode: 'numeric', maxLength: 8, value: C.pin, oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, ''); set('pin', e.target.value); } }), 'Vuoto: nessun PIN.'),
+    row('PIN per uscire', el('input', { type: 'text', inputMode: 'numeric', maxLength: 8, value: C.pin, oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, ''); set('pin', e.target.value); } }), 'Vuoto: nessun PIN. Se lo dimentichi: tocca Esci e tieni premuta la scritta "PIN operatore" per 8 secondi.'),
+    row('Tastiera a schermo', tick2('osk', oskMode), 'Compare quando tocchi un campo da scrivere.'),
     row('Aggiornamenti da GitHub', text('repo'), 'Nome utente e progetto, separati da una barra.')]],
   camera: ['Fotocamera', async () => {
     const devs = await navigator.mediaDevices.enumerateDevices().catch(() => []);
@@ -491,7 +534,7 @@ const TABS = {
     const box = el('div', { className: 'row' });
     for (const b of backdrops(C)) { const im = await backdrop(b.id); if (!im) continue; box.append(el('div', { className: 'pick' }, thumb(im, 240), b.label, b.id.startsWith('f:') ? btn('Togli', () => set('backdrops', C.backdrops.filter((f) => 'f:' + f !== b.id), { redraw: true }), 'link') : null)); }
     const pickKey = btn('Prendi il colore dall\'anteprima', () => {
-      toast('Clicca sul telo verde nell\'anteprima dal vivo'); const old = bdImg; bdImg = null; mini.style.cursor = 'crosshair';
+      toast('Tocca sul telo verde nell\'anteprima dal vivo'); const old = bdImg; bdImg = null; mini.style.cursor = 'crosshair';
       mini.addEventListener('click', (e) => {
         const b = mini.getBoundingClientRect(); const d = mini.getContext('2d').getImageData(Math.max(0, ((e.clientX - b.x) / b.width) * mini.width - 4), Math.max(0, ((e.clientY - b.y) / b.height) * mini.height - 4), 8, 8).data;
         const m = [0, 1, 2].map((k) => { let s = 0; for (let i = k; i < d.length; i += 4) s += d[i]; return Math.round(s / (d.length / 4)); });
@@ -583,7 +626,61 @@ function editLayout(src) {
     row('Nome', el('input', { type: 'text', maxLength: 30, value: L.label, oninput: (e) => { L.label = e.target.value; } })),
     el('div', { className: 'row', style: 'margin:10px 0 16px' }, btn('Aggiungi foto', add, 'btn'), btn('Proporzioni 3:2', shape, 'btn'), btn('Gira il foglio', turn, 'btn'), btn('Rimetti la scritta', () => { L.text ||= { x: 60, y: L.h - 280, w: L.w - 120, h: 220 }; sel = 'text'; draw(); }, 'btn'), btn('Togli il riquadro scelto', del, 'btn')),
     board, el('div', { className: 'row', style: 'margin-top:18px' }, btn('Salva modello', save, 'go'), btn('Annulla', () => openTab('grafica'), 'btn'), src ? btn('Elimina modello', drop, 'btn') : null));
+  oskMode();
 }
+
+// ============ tastiera a schermo ============
+const osk = $('#osk');
+let oskIn = null, oskShift = false, oskSym = false, oskFresh = false, oskDirty = false;
+const typable = (e) => e?.matches?.('input[type=text],input[type=number],input[type=password]');
+const oskNum = () => oskIn.type === 'number' || oskIn.inputMode === 'numeric' || oskIn.dataset.num;
+// inputMode "none": Windows non apre anche la sua tastiera sopra alla nostra
+function oskMode() { for (const i of document.querySelectorAll('#panel input')) if (typable(i)) { if (i.inputMode === 'numeric') i.dataset.num = '1'; i.inputMode = C.osk ? 'none' : ''; } if (!C.osk) oskClose(); }
+function oskOpen(i) {
+  if (oskIn === i) return;
+  oskClose(); oskIn = i; oskShift = oskSym = oskDirty = false; oskFresh = i.type === 'number';
+  oskDraw(); osk.hidden = false; document.body.classList.add('osk'); i.scrollIntoView({ block: 'center' });
+}
+function oskClose() {
+  if (!oskIn) return;
+  const i = oskIn; oskIn = null; osk.hidden = true; document.body.classList.remove('osk'); clearInterval(oskRep);
+  if (oskDirty) i.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function oskKey(k) {
+  const i = oskIn; if (!i) return;
+  if (i.type === 'number') i.value = k === '⌫' ? (oskFresh ? '' : i.value.slice(0, -1)) : (oskFresh ? '' : i.value) + k;
+  else {
+    let a = i.selectionStart, b = i.selectionEnd;
+    if (k === '⌫') { if (a === b) a = Math.max(0, a - 1); i.setRangeText('', a, b, 'end'); }
+    else { if (i.maxLength > 0 && i.value.length - (b - a) + k.length > i.maxLength) return; i.setRangeText(k, a, b, 'end'); }
+  }
+  oskFresh = false; oskDirty = true;
+  i.dispatchEvent(new Event('input', { bubbles: true }));
+  if (oskShift && k !== '⌫') { oskShift = false; oskDraw(); }
+}
+let oskRep;
+function oskDraw() {
+  const rows = oskNum() ? ['123', '456', '789', '⌫0✓'] : oskSym
+    ? ['1234567890', '!"#$%&\'()*', '+,-./:;<=>', '?@[\\]^_`{|', '}~€°éìù⌫', '⇄ ✓'] : ['1234567890', 'qwertyuiopè', 'asdfghjklòà', "⇧zxcvbnm',.⌫", '⇄ -✓'];
+  const names = { '✓': 'Fatto', '⇄': oskSym ? 'abc' : '!?#', ' ': 'Spazio' };
+  osk.className = oskNum() ? 'num' : '';
+  osk.replaceChildren(...rows.map((r) => el('div', {}, ...[...r].map((c) => {
+    const k = oskShift ? c.toUpperCase() : c;
+    return press(el('button', { type: 'button', tabIndex: -1, textContent: names[c] || k, className: c === ' ' ? 'space' : '✓⇄⇧⌫'.includes(c) ? 'fn' + (c === '⇧' && oskShift ? ' on' : '') : '' }), () => {
+      if (c === '✓') { guard(); return oskIn?.blur(); }
+      if (c === '⇄') { oskSym = !oskSym; oskShift = false; return oskDraw(); }
+      if (c === '⇧') { oskShift = !oskShift; return oskDraw(); }
+      oskKey(k);
+      if (c === '⌫') { clearInterval(oskRep); const t = Date.now(); oskRep = setInterval(() => { if (Date.now() - t > 450) oskKey('⌫'); }, 70); }
+    });
+  }))));
+}
+osk.addEventListener('mousedown', (e) => e.preventDefault()); // il campo resta attivo mentre si scrive
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => clearInterval(oskRep));
+document.addEventListener('focusin', (e) => { if (C.osk && !inGuest && typable(e.target)) oskOpen(e.target); });
+document.addEventListener('focusout', (e) => { if (e.target === oskIn) oskClose(); });
+document.addEventListener('pointerdown', (e) => { if (C.osk && typable(e.target) && document.activeElement === e.target) oskOpen(e.target); });
+addEventListener('keydown', (e) => { if (e.isTrusted && oskIn) oskClose(); }); // c'è una tastiera vera
 
 let tab = 'evento', tabRun = 0;
 async function openTab(t) {
@@ -592,7 +689,7 @@ async function openTab(t) {
   await flush();
   const kids = await TABS[t][1]();
   if (n !== tabRun) return;
-  $('#panel').replaceChildren(...kids); $('#panel').scrollTop = same ? top : 0;
+  $('#panel').replaceChildren(...kids); $('#panel').scrollTop = same ? top : 0; oskMode();
   await previewBackdrop(); sheetSoon();
 }
 applyTheme();

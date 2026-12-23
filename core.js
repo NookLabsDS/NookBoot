@@ -14,7 +14,7 @@ const DEFAULTS = {
   eventName: 'Buon Natale', eventSub: 'Natale 2026', date: true,
   modes: { photo: true, gif: true, boomerang: true, video: true },
   source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
-  countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 40, sounds: true, filters: true, gallery: true, pin: '1234',
+  countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 40, sounds: true, filters: true, gallery: true, pin: '1234', osk: true,
   custom: [],
   layouts: ['strisce', 'singola', 'griglia'],
   theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', font: 'Pacifico', decor: true,
@@ -63,7 +63,8 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
   win.removeMenu();
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { win.maximize(); win.show(); });
+  win.webContents.on('did-finish-load', () => win.webContents.setVisualZoomLevelLimits(1, 1)); // niente zoom con due dita
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.loadURL('booth://app/index.html');
@@ -120,6 +121,7 @@ handle('pick-exe', async () => {
 });
 handle('open-folder', () => { fs.mkdirSync(eventDir(), { recursive: true }); return shell.openPath(eventDir()); });
 handle('open-site', () => shell.openExternal('https://digicamcontrol.com/download'));
+handle('quit', () => app.quit());
 
 handle('kiosk', (on) => {
   win.setKiosk(on);

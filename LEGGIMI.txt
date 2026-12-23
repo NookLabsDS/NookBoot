@@ -23,9 +23,14 @@ QR
 Telefono e PC devono essere sulla stessa rete Wi-Fi. Internet non serve.
 
 DURANTE L'EVENTO
-"Avvia evento" va a tutto schermo. Per uscire: tocca "Esci" in alto a sinistra, oppure premi Esc.
+"Avvia evento" va a tutto schermo. Per uscire: tocca "Esci" in alto a sinistra.
 PIN iniziale: 1234 (si cambia nella scheda Evento).
+PIN dimenticato: tocca "Esci" e tieni premuta la scritta "PIN operatore" per 8 secondi.
 Barra spaziatrice, Invio o un telecomando per presentazioni avviano la prima modalità.
+
+SOLO TOUCH
+Non serve una tastiera: toccando un campo da scrivere compare quella a schermo
+(si spegne nella scheda Evento). "Chiudi il programma" è in basso a sinistra.
 
 AGGIORNAMENTI
 Il programma controlla da solo se esce una versione nuova: compare il tasto giallo "Aggiorna".
