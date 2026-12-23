@@ -218,7 +218,7 @@ async function printWindow(data) {
   fs.mkdirSync(tmp, { recursive: true });
   fs.writeFileSync(path.join(tmp, 'p.jpg'), Buffer.from(data));
   const page = cfg.paper === '10x15' ? '@page{size:4in 6in;margin:0}' : '@page{margin:0}';
-  fs.writeFileSync(path.join(tmp, 'p.html'), `<!doctype html><style>${page}html,body{margin:0;height:100%;overflow:hidden}img{display:block;width:100vw;height:100vh;object-fit:contain;transform:scale(${(+cfg.zoom || 100) / 100})}</style><img src="p.jpg">`);
+  fs.writeFileSync(path.join(tmp, 'p.html'), `<!doctype html><style>${page}html,body{margin:0;height:100%;overflow:hidden}img{display:block;width:100vw;height:100vh;object-fit:contain;transform:scale(${Math.max(100, +cfg.zoom || 100) / 100})}</style><img src="p.jpg">`);
   const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
   await w.loadFile(path.join(tmp, 'p.html'));
   return { w, done: () => { w.destroy(); fs.rmSync(tmp, { recursive: true, force: true }); } };
@@ -244,7 +244,7 @@ handle('print', async ({ id, data, copies }) => {
     const file = path.join(app.getPath('temp'), `nookbooth-${Date.now()}.jpg`);
     try {
       fs.writeFileSync(file, Buffer.from(data));
-      const r = await printWindows(file, { printer: cfg.printer, copies: n, paper: cfg.paper, zoom: cfg.zoom });
+      const r = await printWindows(file, { printer: cfg.printer, copies: n, paper: cfg.paper, zoom: Math.max(100, +cfg.zoom || 100) });
       const s = db.find((x) => x.id === id);
       if (r.ok && s) { s.prints = (s.prints || 0) + n; writeJson(dbFile(), db); }
       return r;

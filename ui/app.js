@@ -309,7 +309,7 @@ async function review(id, r) {
     const url = URL.createObjectURL(new Blob([r.data], { type: r.ext === 'gif' ? 'image/gif' : 'video/' + r.ext }));
     out.append(r.ext === 'gif' ? el('img', { src: url }) : el('video', { src: url, autoplay: true, loop: true, controls: false }));
   }
-  if (r.mode === 'photo' && C.printOn) side.append(printBox(() => queue.then(async () => ({ id: saved.id, data: await jpg(toPortrait(sheet.print), 0.96) })), id));
+  if (r.mode === 'photo' && C.printOn) side.append(printBox(() => queue.then(async () => ({ id: saved.id, data: await jpg(printable(sheet.print), 0.96) })), id));
   side.append(qrs, el('div', { className: 'big' }, done, again));
   const q = await api.qr(saved.token); check(id);
   if (q?.img) {
@@ -322,6 +322,19 @@ async function review(id, r) {
   if (r.mode === 'photo' && C.printOn && C.autoPrint) side.querySelector('.doprint').click();
 }
 
+// Sotto il 100% si rimpicciolisce dentro l'immagine: il foglio mandato alla stampante resta sempre pieno,
+// perché la SELPHY rifiuta ("Misura carta non corretta") una pagina con il bordo vuoto.
+function printable(src) {
+  const c = toPortrait(src), k = C.zoom / 100;
+  if (!(k < 1)) return c;
+  const W = c.width, H = c.height, o = canvas(W, H), g = o.getContext('2d');
+  const mx = Math.ceil((W * (1 - k)) / 2), my = Math.ceil((H * (1 - k)) / 2);
+  g.imageSmoothingQuality = 'high';
+  // al centro l'immagine, intorno i suoi ultimi pixel allungati: riempiono il bordo che la stampante taglia
+  const xs = [[0, 3, 0, mx], [W - 3, 3, W - mx, mx], [0, W, mx, W - 2 * mx]], ys = [[0, 3, 0, my], [H - 3, 3, H - my, my], [0, H, my, H - 2 * my]];
+  for (const [sx, sw, dx, dw] of xs) for (const [sy, sh, dy, dh] of ys) g.drawImage(c, sx, sy, sw, sh, dx, dy, dw, dh);
+  return o;
+}
 function printBox(get, id) {
   let n = 1;
   const o = el('output', { textContent: '1' });
@@ -355,7 +368,7 @@ async function openShot(s) {
   if (s.type === 'photo' && C.printOn) side.append(printBox(async () => {
     const im = await image(eventUrl(s.files[0])); let c = canvas(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0);
     if (c.width * 2 < c.height) { const d = canvas(c.width * 2, c.height), g = d.getContext('2d'); g.drawImage(c, 0, 0); g.drawImage(c, c.width, 0); c = d; }
-    return { id: s.id, data: await jpg(toPortrait(c), 0.96) };
+    return { id: s.id, data: await jpg(printable(c), 0.96) };
   }, id));
   side.append(el('div', { className: 'big' }, btn('Indietro', gallery)));
   show('solid', el('div', { className: 'review' }, el('div', { className: 'out' }, m), side)); backHome(C.reviewSeconds);
@@ -560,7 +573,7 @@ const TABS = {
       row('Carta', paper), row('', found),
       row('Stampante di Windows', el('div', { className: 'row' }, btn('Preferenze del driver', async () => { if (!(await api.printPrefs())) toast('Scegli prima una stampante'); }, 'btn'), btn('Annulla stampe in coda', async () => toast((await api.printClear()) ? 'Coda di stampa svuotata' : 'Non riesco a svuotare la coda'), 'btn'))),
       row('Ingrandimento', num('zoom', 80, 115), 'In percentuale: serve a togliere o recuperare un bordino.'), row('Copie massime', num('maxCopies', 1, 10)), row('Stampa da sola', tick2('autoPrint'), 'Stampa una copia appena la foto è pronta.'),
-      row('Prova', btn('Stampa una pagina di prova', async () => { await flush(); const shot = treat(sample, 1800); const o = await compose(C.layouts[0], [shot], C); const r = await api.print({ data: await jpg(toPortrait(o.print)), copies: 1 }); toast(r.ok ? 'Prova inviata alla stampante' + (r.paper ? `. Carta: ${r.paper.name}, ${r.paper.size} mm, area di stampa ${r.paper.area} mm` : '') : 'Stampa non riuscita: ' + r.error, 15000); }, 'btn')),
+      row('Prova', btn('Stampa una pagina di prova', async () => { await flush(); const shot = treat(sample, 1800); const o = await compose(C.layouts[0], [shot], C); const r = await api.print({ data: await jpg(printable(o.print), 0.96), copies: 1 }); toast(r.ok ? 'Prova inviata alla stampante' + (r.paper ? `. Carta: ${r.paper.name}, ${r.paper.size} mm, area di stampa ${r.paper.area} mm` : '') : 'Stampa non riuscita: ' + r.error, 15000); }, 'btn')),
       el('p', { className: 'lead', textContent: 'Le strisce escono due per foglio, affiancate. Per separarle usa il taglio 5x15 del driver, se la stampante lo ha, o una taglierina.' })];
   }],
   condividi: ['QR e telefoni', async () => [...head('QR e telefoni', 'L\'ospite inquadra il QR e scarica i suoi file dal PC. Il telefono deve essere sulla stessa rete Wi-Fi; internet non serve.'),
