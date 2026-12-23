@@ -9,7 +9,7 @@ await w.click('#tabs button:has-text("Grafica")');await w.waitForSelector('.pick
 const row=t=>w.locator('.f').filter({has:w.locator(`label:text-is("${t}")`)});
 const cambia=async(n,fn)=>{await fn();b=await pic();ok(n,a!==b);a=b};
 await cambia('titolo',()=>row('Titolo').locator('input').fill('Auguri a tutti'));
-await cambia('carattere',()=>row('Carattere del titolo').locator('select').selectOption('Berkshire'));
+await cambia('carattere',async()=>{await row('Carattere del titolo').locator('.btn').click();await w.waitForTimeout(500);ok('diciassette caratteri',await w.locator('#picker .pick').count()===17);await w.screenshot({path:T+'/l/f1.png'});ok('tutti caricati',await w.evaluate(()=>[...document.fonts].every(f=>f.status!=='error')&&[...document.fonts].filter(f=>f.status==='loaded').length>=17));await w.click('#picker .pick:has-text("Corsivo elegante")')});
 await cambia('grandezza',()=>row('Grandezza del titolo').locator('input').fill('60'));
 for(const d of ['maglione','bosco','luci','fuochi','fiocchi','coriandoli','nessuna','ghirlanda'])await cambia('decorazione '+d,()=>row('Decorazione').locator('select').selectOption(d));
 for(const [t,v] of [['Colore sfondo','#204080'],['Colore scritte','#ffee00'],['Colore dettagli','#ff00aa'],['Colore rami e abeti','#884400']])await cambia(t,()=>row(t).locator('input').fill(v));

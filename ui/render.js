@@ -15,7 +15,20 @@ export const THEMES = {
   notte: T('Notte', '#0b1730', '#ffffff', '#3cc199', '#3cc199', 'Bricolage', 'nessuna', 0),
   chiaro: T('Bianco', '#ffffff', '#1c1c1c', '#8a8a8a', '#8a8a8a', 'Playfair', 'nessuna', 0),
 };
-export const FONTS = { Pacifico: ['Pacifico', 'Pacifico'], Berkshire: ['Berkshire', '"Berkshire Swash"'], Mountains: ['Natalizio', '"Mountains of Christmas"'], Playfair: ['Elegante', '"Playfair Display"'], Bricolage: ['Semplice', 'Bricolage'] };
+export const FONTS = { Pacifico: ['Pacifico', 'Pacifico'], Berkshire: ['Berkshire', '"Berkshire Swash"'], Mountains: ['Natalizio', '"Mountains of Christmas"'], Playfair: ['Elegante', '"Playfair Display"'], Bricolage: ['Semplice', 'Bricolage'],
+  GreatVibes: ['Corsivo elegante', '"Great Vibes"'],
+  Dancing: ['Corsivo allegro', '"Dancing Script"'],
+  Sacramento: ['Firma', '"Sacramento"'],
+  Kaushan: ['Pennello', '"Kaushan Script"'],
+  Lobster: ['Insegna', '"Lobster"'],
+  Cinzel: ['Reale', '"Cinzel Decorative"'],
+  Abril: ['Rivista', '"Abril Fatface"'],
+  Bebas: ['Alto e stretto', '"Bebas Neue"'],
+  Fredoka: ['Tondo', '"Fredoka"'],
+  Marker: ['Pennarello', '"Permanent Marker"'],
+  Amatic: ['Disegnato a mano', '"Amatic SC"'],
+  Monoton: ['Neon', '"Monoton"'],
+};
 
 const r = (x, y, w, h) => ({ x, y, w, h });
 // Misure in pixel a 300 dpi su carta 10x15 (1800x1200)
@@ -162,7 +175,7 @@ async function caption(g, b, c, over, H) {
   g.restore();
 }
 
-export const fonts = () => Promise.all(['700 40px Pacifico', '700 40px "Playfair Display"', '700 40px Bricolage', '600 40px Bricolage', '700 40px "Berkshire Swash"', '700 40px "Mountains of Christmas"'].map((f) => document.fonts.load(f)));
+export const fonts = () => Promise.all(['600 40px Bricolage', ...Object.values(FONTS).map((f) => `700 40px ${f[1]}`)].map((f) => document.fonts.load(f)));
 
 // Compone il foglio da stampare. shots: canvas o bitmap già pronti.
 export async function compose(layoutId, shots, base, filter = 'nessuno') {

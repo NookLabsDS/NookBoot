@@ -542,6 +542,23 @@ function choosePic(kind, title, w, h) {
     box.hidden = false;
   });
 }
+// Caratteri: ognuno mostra il titolo scritto davvero così
+function chooseFont(now, title) {
+  return new Promise((res) => {
+    const box = $('#picker'), end = (v) => { box.hidden = true; box.replaceChildren(); res(v); };
+    box.replaceChildren(el('h1', { textContent: 'Scegli il carattere' }), el('div', { className: 'row fonts stock' }, ...Object.entries(FONTS).map(([k, f]) =>
+      el('button', { className: 'pick' + (k === now ? ' on' : ''), onclick: () => end(k) }, el('b', { textContent: title || 'Buon Natale', style: `font-family:${f[1]}` }), f[0]))),
+    el('div', { className: 'row' }, btn('Annulla', () => end(''), 'btn')));
+    box.hidden = false;
+    // i titoli lunghi si rimpiccioliscono finché ci stanno
+    fonts().then(() => box.querySelectorAll('b').forEach((b) => { for (let z = 36; b.scrollWidth > b.clientWidth && z > 12; z -= 2) b.style.fontSize = z + 'px'; }));
+  });
+}
+const fontPick = (now, title, put) => {
+  const b = btn('', async () => { const k = await chooseFont(now(), title()); if (k) { put(k); show(); } }, 'btn fontbtn');
+  const show = () => { const f = FONTS[now()] || FONTS.Bricolage; b.textContent = f[0]; b.style.fontFamily = f[1]; };
+  show(); return b;
+};
 const pickBg = async (k, w, h) => (k === 'background' ? choosePic('sfondi', 'Scegli uno sfondo', w, h) : api.pickImage());
 const head = (t, l) => [el('h1', { textContent: t }), el('p', { className: 'lead', textContent: l })];
 
@@ -609,7 +626,7 @@ const TABS = {
       row('Modelli', el('div', {}, lay, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Crea un modello', () => editLayout(), 'btn'))), 'Tocca un modello per mostrarlo o nasconderlo agli ospiti: quelli attivi hanno il bordo verde. Modifica cambia sfondo, cornice, logo e numero di foto.'),
       row('Tema generale', themes),
       row('Titolo', text('eventName')), row('Mostra la seconda riga', tick2('subOn')), row('Seconda riga', text('eventSub')), row('Scrivi la data', tick2('date')),
-      row('Carattere del titolo', select('font', Object.entries(FONTS).map(([k, f]) => [k, f[0]]))), row('Grandezza del titolo', range('titleSize', 50, 130)),
+      row('Carattere del titolo', fontPick(() => C.font, () => C.eventName, (k) => { set('font', k); applyTheme(); })), row('Grandezza del titolo', range('titleSize', 50, 130)),
       row('Decorazione', select('decor', Object.entries(DECOR))),
       row(TITLE, tints(C.titleColor, (v) => set('titleColor', v))), row(SUB, tints(C.subColor, (v) => set('subColor', v)), 'Sui fogli. Auto segue il tema e resta leggibile sulle foto.'),
       row('Colore sfondo', color('bg')), row('Colore scritte', color('ink'), 'Schermate degli ospiti, bordo delle foto e scritte in Auto.'), row('Colore dettagli', color('accent')), row('Colore rami e abeti', color('deco'), 'Vale anche per una parte di coriandoli e fuochi.'),
@@ -696,8 +713,9 @@ function editLayout(id) {
   const L = src ? { id, ...structuredClone(src) } : { id: 'm' + Date.now(), label: 'Modello ' + (C.custom.filter((x) => !LAYOUTS[x.id]).length + 1), w: 1800, h: 1200, photos: [], text: { x: 60, y: 960, w: 1680, h: 200 } };
   if (!src) arrange(L, 2);
   const st = (L.style ||= {}), val = (k) => (k in st ? st[k] : C[k]);
-  const board = el('div', { className: 'board' }), boxes = el('div', { className: 'boxes' }), pic = el('div'), form = el('div'), look = el('div');
-  board.append(pic, boxes);
+  const board = el('div', { className: 'board' }), boxes = el('div', { className: 'boxes' }), pic = el('div'), form = el('div'), look = el('div'), mid = el('div');
+  const guideX = el('div', { className: 'guide x', hidden: true }), guideY = el('div', { className: 'guide y', hidden: true });
+  board.append(pic, boxes, guideX, guideY);
   let sel = 0, drawT, turnN = 0;
   const ew = () => (L.strip ? L.w / 2 : L.w), snap = (v) => Math.round(v / 10) * 10, lim = (v, a, b) => Math.max(a, Math.min(b, v));
   const item = (k) => (k === 'text' ? L.text : k === 'logo' ? L.logoBox : L.photos[k]);
@@ -713,6 +731,38 @@ function editLayout(id) {
     pic.replaceChildren(thumb(o, 1000)); $('#sheet').replaceChildren(thumb(o, 600));
   };
   const changed = () => { editing = save; clearTimeout(drawT); drawT = setTimeout(paint, 60); };
+  // ---- centratura: dentro l'apertura della cornice, se c'è, altrimenti su tutto il foglio
+  const area = () => L.hole || { x: 0, y: 0, w: ew(), h: L.h };
+  function stick(b) { // vicino alla linea di mezzo il riquadro si aggancia
+    const a = area(), x = Math.round(a.x + (a.w - b.w) / 2), y = Math.round(a.y + (a.h - b.h) / 2);
+    guideX.hidden = Math.abs(b.x - x) > 16; if (!guideX.hidden) { b.x = lim(x, 0, ew() - b.w); guideX.style.left = ((a.x + a.w / 2) / ew()) * 100 + '%'; }
+    guideY.hidden = Math.abs(b.y - y) > 16; if (!guideY.hidden) { b.y = lim(y, 0, L.h - b.h); guideY.style.top = ((a.y + a.h / 2) / L.h) * 100 + '%'; }
+  }
+  const around = (list) => { const x = Math.min(...list.map((b) => b.x)), y = Math.min(...list.map((b) => b.y)); return { x, y, w: Math.max(...list.map((b) => b.x + b.w)) - x, h: Math.max(...list.map((b) => b.y + b.h)) - y }; };
+  function move(list, a, axes) { // sposta insieme i riquadri, senza cambiare le distanze fra loro
+    const g = around(list);
+    const dx = axes.includes('x') ? Math.round(lim(a.x + (a.w - g.w) / 2, 0, ew() - g.w) - g.x) : 0, dy = axes.includes('y') ? Math.round(lim(a.y + (a.h - g.h) / 2, 0, L.h - g.h) - g.y) : 0;
+    for (const b of list) { b.x += dx; b.y += dy; }
+    return dx || dy;
+  }
+  function centre(what, axes = 'xy') {
+    const a = area(), end = a.y + a.h, g = around(L.photos), t = L.text, below = t && t.y + t.h / 2 > g.y + g.h; // scritta sotto le foto
+    let done = 0;
+    if (what === 'foto' || what === 'tutto') {
+      const room = below && t.y - a.y >= g.h ? { ...a, h: t.y - a.y } : a; // le foto restano sopra la scritta
+      if (move(L.photos, room, axes)) done = 1;
+    }
+    if (t && (what === 'scritta' || what === 'tutto')) {
+      const f = around(L.photos), y = f.y + f.h, room = below && end - y >= t.h ? { ...a, y, h: end - y } : null;
+      if (move([t], room || a, room ? axes : axes.replace('y', ''))) done = 1;
+    }
+    if (what === 'scelto' && item(sel) && move([item(sel)], a, axes)) done = 1;
+    if (!done) return toast('È già al centro');
+    draw(); changed();
+  }
+  const middle = () => mid.replaceChildren(
+    row('Centra', el('div', { className: 'row' }, btn('Le foto', () => centre('foto'), 'btn'), btn('La scritta', () => (L.text ? centre('scritta') : toast('Questo modello non ha la scritta')), 'btn'), btn('Tutto', () => centre('tutto'), 'btn'))),
+    row('Solo il riquadro scelto', el('div', { className: 'row' }, btn('Tra destra e sinistra', () => centre('scelto', 'x'), 'btn'), btn('Tra alto e basso', () => centre('scelto', 'y'), 'btn')), 'Tocca prima un riquadro: quello scelto ha il bordo verde. Se lo trascini vicino al centro, si aggancia da solo.'));
   function draw() {
     board.style.aspectRatio = `${ew()}/${L.h}`; board.style.width = L.strip ? '40%' : L.w > L.h ? '100%' : '62%';
     boxes.replaceChildren(...[...L.photos.keys(), ...(L.text ? ['text'] : []), ...(L.logoBox && val('logo') ? ['logo'] : [])].map((k) => {
@@ -729,11 +779,11 @@ function editLayout(id) {
           const dx = (m.clientX - x0) * z, dy = (m.clientY - y0) * z;
           if (!moved && Math.hypot(dx, dy) < 8) return;
           moved = true;
-          if (size) { b.w = lim(snap(s.w + dx), 100, ew() - b.x); b.h = lim(snap(s.h + dy), 80, L.h - b.y); } else { b.x = lim(snap(s.x + dx), 0, ew() - b.w); b.y = lim(snap(s.y + dy), 0, L.h - b.h); }
+          if (size) { b.w = lim(snap(s.w + dx), 100, ew() - b.x); b.h = lim(snap(s.h + dy), 80, L.h - b.y); } else { b.x = lim(snap(s.x + dx), 0, ew() - b.w); b.y = lim(snap(s.y + dy), 0, L.h - b.h); stick(b); }
           if (typeof k === 'number') L.over = false;
           place();
         };
-        d.onpointerup = d.onpointercancel = () => { d.onpointermove = null; if (moved) changed(); };
+        d.onpointerup = d.onpointercancel = () => { d.onpointermove = null; guideX.hidden = guideY.hidden = true; if (moved) changed(); };
       };
       return d;
     }));
@@ -823,7 +873,7 @@ function editLayout(id) {
       row('Angoli tondi', el('input', { type: 'checkbox', checked: val('round'), onchange: (e) => put('round', e.target.checked) })),
       row('Titolo', txt('eventName'), 'Vuoto: usa quello generale.'), row('Mostra la seconda riga', flag('subOn')), ...(val('subOn') ? [row('Seconda riga', txt('eventSub'))] : []), row('Mostra la data', flag('date')),
       row(TITLE, tints(val('titleColor'), (v) => put('titleColor', v))), row(SUB, tints(val('subColor'), (v) => put('subColor', v)), 'Il riquadro in fondo apre tutti i colori.'),
-      row('Carattere del titolo', pick('font', Object.entries(FONTS).map(([k, f]) => [k, f[0]]))),
+      row('Carattere del titolo', fontPick(() => val('font'), () => val('eventName'), (k) => put('font', k))),
       row('Colore bordo foto', col('ink')), row('Colore dettagli', col('accent')), row('Colore rami e abeti', col('deco')));
   }
   const drop = () => {
@@ -831,13 +881,13 @@ function editLayout(id) {
     if (!builtin) set('layouts', v.length ? v : ['singola']);
     set('custom', C.custom.filter((x) => x.id !== L.id)); openTab('grafica');
   };
-  fields(); looks(); draw(); paint();
+  fields(); looks(); middle(); draw(); paint();
   $('#panel').scrollTop = 0;
   $('#panel').replaceChildren(...head(src ? 'Modifica: ' + L.label : 'Nuovo modello', 'Trascina i riquadri per spostarli e tira l\'angolo in basso a destra per ingrandirli. Le foto si scattano in ordine di numero.'),
     el('div', { className: 'row bar' }, btn('Salva modello', () => { save(); openTab('grafica'); toast('Modello salvato'); }, 'go'), btn('Annulla', () => { editing = null; openTab('grafica'); sheetSoon(); }, 'btn'),
       src ? btn('Fanne una copia', () => { const c = structuredClone(L); commit(); c.id = 'm' + Date.now(); c.label = (L.label + ' 2').slice(0, 30); set('custom', [...C.custom, c]); editLayout(c.id); toast('Stai modificando la copia'); }, 'btn') : null,
       builtin && C.custom.some((x) => x.id === id) ? btn('Torna all\'originale', drop, 'btn') : null, src && !builtin ? btn('Elimina modello', drop, 'btn') : null),
-    form, board, look);
+    form, mid, board, look);
   oskMode();
 }
 
