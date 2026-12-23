@@ -13,7 +13,7 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 protocol.registerSchemesAsPrivileged([{ scheme: 'booth', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 
 const DEFAULTS = {
-  eventName: 'Buon Natale', eventSub: 'Natale 2026', date: true,
+  eventName: 'Buon Natale', eventSub: 'Natale 2026', subOn: true, date: true,
   modes: { photo: true, gif: true, boomerang: true, video: true },
   source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
   countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 60, sounds: true, filters: true, gallery: true, pin: '1234', osk: true,

@@ -586,7 +586,7 @@ const TABS = {
     return [...head('Grafica', 'Qui sotto cambi ogni modello da solo. Più giù trovi il tema generale, che vale per tutto il resto.'),
       row('Modelli', el('div', {}, lay, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Crea un modello', () => editLayout(), 'btn'))), 'Tocca un modello per mostrarlo o nasconderlo agli ospiti: quelli attivi hanno il bordo verde. Modifica cambia sfondo, cornice, logo e numero di foto.'),
       row('Tema generale', themes),
-      row('Titolo', text('eventName')), row('Seconda riga', text('eventSub')), row('Scrivi la data', tick2('date')),
+      row('Titolo', text('eventName')), row('Mostra la seconda riga', tick2('subOn')), row('Seconda riga', text('eventSub')), row('Scrivi la data', tick2('date')),
       row('Carattere del titolo', select('font', Object.entries(FONTS).map(([k, f]) => [k, f[0]]))), row('Grandezza del titolo', range('titleSize', 50, 130)),
       row('Decorazione', select('decor', Object.entries(DECOR))),
       row('Colore sfondo', color('bg')), row('Colore scritte', color('ink')), row('Colore dettagli', color('accent')), row('Colore rami e abeti', color('deco'), 'Vale anche per una parte di coriandoli e fuochi.'),
@@ -756,6 +756,7 @@ function editLayout(id) {
   function looks() {
     const col = (k) => el('input', { type: 'color', value: val(k), oninput: (e) => put(k, e.target.value) });
     const txt = (k) => el('input', { type: 'text', value: st[k] ?? '', placeholder: C[k], oninput: (e) => { if (e.target.value) st[k] = e.target.value; else delete st[k]; changed(); } });
+    const flag = (k) => el('input', { type: 'checkbox', checked: val(k), onchange: (e) => put(k, e.target.checked, true) });
     const pick = (k, opts) => { const s = el('select', { onchange: (e) => put(k, e.target.value) }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t }))); s.value = val(k); return s; };
     const theme = el('select', { onchange: (e) => {
       const { label, ...t } = THEMES[e.target.value] || {};
@@ -772,7 +773,7 @@ function editLayout(id) {
       row('Decorazione', pick('decor', Object.entries(DECOR))),
       row('Bordo delle foto', el('input', { type: 'range', min: 0, max: 24, value: val('border'), oninput: (e) => put('border', +e.target.value) })),
       row('Angoli tondi', el('input', { type: 'checkbox', checked: val('round'), onchange: (e) => put('round', e.target.checked) })),
-      row('Titolo', txt('eventName'), 'Vuoto: usa quello generale.'), row('Seconda riga', txt('eventSub')),
+      row('Titolo', txt('eventName'), 'Vuoto: usa quello generale.'), row('Mostra la seconda riga', flag('subOn')), ...(val('subOn') ? [row('Seconda riga', txt('eventSub'))] : []), row('Mostra la data', flag('date')),
       row('Carattere del titolo', pick('font', Object.entries(FONTS).map(([k, f]) => [k, f[0]]))),
       row('Colore scritte', col('ink')), row('Colore dettagli', col('accent')), row('Colore rami e abeti', col('deco')));
   }

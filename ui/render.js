@@ -120,7 +120,7 @@ function fit(g, text, weight, fam, max, w) {
 async function caption(g, b, c, over, H) {
   const fam = family(c), snow = onSnow(c, b, H);
   const date = c.date ? new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  const sub = [c.eventSub, date].filter(Boolean);
+  const sub = [c.subOn === false ? '' : c.eventSub, date].filter(Boolean);
   const logo = c.logo && (await image(assetUrl(c.logo)));
   const tall = b.w / b.h < 2.2;
   let box = { ...b };
