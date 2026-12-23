@@ -10,6 +10,7 @@ SetCompressor zlib ; file un po' più grande, ma si crea e si installa in fretta
 Name "${APP}"
 OutFile "${OUT}"
 RequestExecutionLevel user
+Var Back
 InstallDir "$LOCALAPPDATA\Programs\${APP}"
 BrandingText "NookLabs"
 VIProductVersion "${VERSION}.0"
@@ -40,7 +41,7 @@ VIAddVersionKey FileVersion "${VERSION}"
   Pop $0
   ${If} $0 == 0
     Sleep 2500
-    nsExec::Exec 'taskkill /F /T /IM ${APP}.exe'
+    nsExec::Exec 'taskkill /F /IM ${APP}.exe'
     Pop $0
     Sleep 800
   ${EndIf}
@@ -48,11 +49,39 @@ VIAddVersionKey FileVersion "${VERSION}"
 
 Function .onInit
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${APP}" ; cartella fissa: la disinstallazione la svuota
+  ReadEnvStr $Back NOOKBOOTH_BACK ; c'è quando l'installazione parte da dentro NookBooth
+FunctionEnd
+Function .onInstSuccess
+  ${If} ${Silent}
+  ${AndIf} $Back != ""
+    Exec '"$INSTDIR\${APP}.exe"'
+  ${EndIf}
+FunctionEnd
+Function .onInstFailed
+  ${If} ${Silent}
+  ${AndIf} $Back != ""
+  ${AndIf} ${FileExists} $Back
+    Exec '"$Back"'
+  ${EndIf}
 FunctionEnd
 
 Section "${APP}" SecMain
   SectionIn RO
+  ${If} ${Silent}
+  ${AndIf} $Back != ""
+    Sleep 3000 ; NookBooth si sta chiudendo da solo
+  ${EndIf}
   !insertmacro CloseApp
+  ${If} ${FileExists} "$INSTDIR\${APP}.exe"
+    ${ForEach} $1 1 15 + 1 ; Windows può tenere occupato il file ancora per un po'
+      ClearErrors
+      Delete "$INSTDIR\${APP}.exe"
+      ${IfNot} ${Errors}
+        ${ExitFor}
+      ${EndIf}
+      Sleep 1000
+    ${Next}
+  ${EndIf}
   RMDir /r "$INSTDIR"
   SetOutPath "$INSTDIR"
   File /r "${SRC}/*"
@@ -66,7 +95,9 @@ Section "${APP}" SecMain
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Disinstalla.exe"'
   WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
-  Delete "$SMSTARTUP\${APP}.lnk" ; si rimette solo se è scelto qui sotto
+  ${IfNot} ${Silent}
+    Delete "$SMSTARTUP\${APP}.lnk" ; si rimette solo se è scelto qui sotto
+  ${EndIf}
 SectionEnd
 Section "Icona sul desktop"
   CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${APP}.exe"

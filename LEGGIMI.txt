@@ -35,7 +35,9 @@ Non serve una tastiera: toccando un campo da scrivere compare quella a schermo
 
 AGGIORNAMENTI
 Il programma controlla da solo se esce una versione nuova: compare il tasto giallo "Aggiorna".
-Puoi anche premere "Cerca aggiornamenti". Impostazioni e scatti restano.
+Puoi anche premere "Cerca aggiornamenti".
+Se usi ancora la cartella estratta dallo zip, il tasto diventa "Installa sul PC": scarica e installa da solo.
+ Impostazioni e scatti restano.
 
 DOVE SONO I FILE
 Documenti\NookBooth\Eventi\<nome evento>

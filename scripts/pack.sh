@@ -8,10 +8,6 @@ npx electron-packager . NookBooth --platform="$P" --arch=x64 --out="$OUT/build" 
   --app-copyright=NookLabs --win32metadata.CompanyName=NookLabs --win32metadata.FileDescription=NookBooth
 D="$OUT/build/NookBooth-$P-x64"
 cp "$D/resources/app.asar" "$OUT/app.asar"
-node -e '
-const fs=require("fs"),c=require("crypto"),p=require("./package.json"),o=process.argv[1];
-const sha256=c.createHash("sha256").update(fs.readFileSync(o+"/app.asar")).digest("hex");
-fs.writeFileSync(o+"/update.json",JSON.stringify({version:p.version,sha256,electron:p.devDependencies.electron.replace(/^\D*/,"").split(".")[0]}))' "$OUT"
 if [ "$P" = win32 ]; then
   rm -rf "$OUT/build/NookBooth"; mv "$D" "$OUT/build/NookBooth"
   sed 's/$/\r/' LEGGIMI.txt > "$OUT/build/NookBooth/LEGGIMI.txt"
@@ -19,3 +15,7 @@ if [ "$P" = win32 ]; then
   makensis -V2 -INPUTCHARSET UTF8 -DVERSION="$(node -p 'require("./package.json").version')" \
     -DSRC="$O/build/NookBooth" -DICON="$PWD/icon.ico" -DOUT="$O/NookBooth-Installa.exe" scripts/installer.nsi
 fi
+node -e '
+const fs=require("fs"),c=require("crypto"),p=require("./package.json"),o=process.argv[1];
+const sha=(f)=>c.createHash("sha256").update(fs.readFileSync(o+f)).digest("hex"),exe="/NookBooth-Installa.exe";
+fs.writeFileSync(o+"/update.json",JSON.stringify({version:p.version,sha256:sha("/app.asar"),setup:fs.existsSync(o+exe)?sha(exe):undefined,electron:p.devDependencies.electron.replace(/^\D*/,"").split(".")[0]}))' "$OUT"

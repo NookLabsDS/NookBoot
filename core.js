@@ -149,6 +149,11 @@ handle('update-check', async () => { found = null; const r = await updater.check
 handle('update-install', async () => {
   if (!found || found.full) return { ok: false, error: 'Nessun aggiornamento da installare' };
   try {
+    if (found.setup) {
+      await updater.installSetup(cfg.repo, found, (p) => send('update-progress', p));
+      setTimeout(() => app.quit(), 1500); // se resta aperto lo chiude l'installazione
+      return { ok: true, setup: true };
+    }
     await updater.install(cfg.repo, found, (p) => send('update-progress', p));
     setTimeout(() => { app.relaunch(); app.quit(); }, 800);
     return { ok: true };

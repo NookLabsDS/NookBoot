@@ -474,7 +474,7 @@ async function checkUpdate(manual) {
   const r = await api.updateCheck().catch((e) => ({ error: e.message }));
   upBusy = false; upBtn.disabled = false; upIdle();
   if (r.version && (!r.bad || manual)) {
-    upFound = r; upBtn.className = 'new'; upBtn.textContent = (r.full ? 'Scarica la ' : 'Aggiorna alla ') + r.version;
+    upFound = r; upBtn.className = 'new'; upBtn.textContent = r.setup ? (r.same ? 'Installa sul PC' : 'Installa la ' + r.version) : (r.full ? 'Scarica la ' : 'Aggiorna alla ') + r.version;
     if (r.bad) toast(`La versione ${r.version} non si era avviata su questo PC. Puoi riprovare.`, 8000);
   } else if (manual) toast(r.error || 'Hai già l\'ultima versione');
 }
@@ -484,6 +484,7 @@ upBtn.onclick = async () => {
   upBusy = true; upBtn.disabled = true; $('#start').disabled = true; upBtn.textContent = 'Scarico…'; commit();
   await flush();
   const r = await api.updateInstall();
+  if (r.setup) { upBtn.textContent = 'Installo…'; toast('NookBooth si chiude e si riapre da solo tra poco. Aspetta un minuto.', 20000); return; }
   if (r.ok) { upBtn.textContent = 'Riavvio…'; return; }
   upBusy = false; upBtn.disabled = false; $('#start').disabled = false; toast(r.error, 8000); checkUpdate(false);
 };
