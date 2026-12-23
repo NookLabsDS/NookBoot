@@ -6,7 +6,8 @@ const QRCode = require('qrcode');
 const { DccCamera } = require('./lib/camera');
 const { ShareServer, addresses } = require('./lib/share');
 const updater = require('./lib/updater');
-const { printWindows } = require('./lib/print');
+const { execFile } = require('child_process');
+const { printWindows, papers } = require('./lib/print');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 protocol.registerSchemesAsPrivileged([{ scheme: 'booth', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
@@ -222,8 +223,23 @@ async function printWindow(data) {
   await w.loadFile(path.join(tmp, 'p.html'));
   return { w, done: () => { w.destroy(); fs.rmSync(tmp, { recursive: true, force: true }); } };
 }
+const win32 = process.platform === 'win32';
+handle('papers', () => (win32 ? papers({ printer: cfg.printer, paper: cfg.paper }) : { ok: false }));
+// Finestra di Windows con le preferenze del driver
+handle('print-prefs', async () => {
+  const name = cfg.printer || (win32 && (await papers({})).printer);
+  if (!name) return false;
+  execFile('rundll32.exe', ['printui.dll,PrintUIEntry', '/e', '/n', name]);
+  return true;
+});
+handle('print-clear', async () => {
+  const name = cfg.printer || (win32 && (await papers({})).printer);
+  if (!name) return false;
+  return new Promise((res) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-PrintJob -PrinterName $env:NB_PRINTER | Remove-PrintJob'],
+    { windowsHide: true, timeout: 20000, env: { ...process.env, NB_PRINTER: name } }, (e) => res(!e)));
+});
 handle('print', async ({ id, data, copies }) => {
-  if (process.platform === 'win32') {
+  if (win32) {
     const n = Math.max(1, Math.min(20, copies | 0));
     const file = path.join(app.getPath('temp'), `nookbooth-${Date.now()}.jpg`);
     try {

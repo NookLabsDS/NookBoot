@@ -548,9 +548,17 @@ const TABS = {
   }],
   stampa: ['Stampa', async () => {
     const pr = await api.printers().catch(() => []);
+    const paper = select('paper', [['10x15', 'Automatica 10x15 cm (4x6 pollici)'], ['driver', 'Quella impostata nel driver'], ...(C.paper.startsWith('n:') ? [[C.paper, C.paper.slice(2)]] : [])], () => openTab('stampa'));
+    const found = el('span', { textContent: 'Chiedo le carte alla stampante…' });
+    api.papers().then((r) => {
+      if (!r.ok) { found.textContent = r.error ? 'Carte non lette: ' + r.error : ''; return; }
+      for (const p of r.list) if (C.paper !== 'n:' + p.name) paper.append(el('option', { value: 'n:' + p.name, textContent: `${p.name} (${p.size} mm)` }));
+      found.textContent = `In automatico usa: ${r.pick}. Se la stampante dice "Misura carta non corretta", scegli un'altra carta dall'elenco.`;
+    });
     return [...head('Stampa', 'Formato 10x15 a 300 punti per pollice. Il bordo assente si imposta nel driver della stampante.'),
-      row('Permetti la stampa', tick2('printOn')), row('Stampante', select('printer', [['', pr.length ? 'Predefinita di Windows' : 'Nessuna stampante trovata'], ...pr.map((p) => [p.name, p.label])])),
-      row('Carta', select('paper', [['10x15', 'Automatica 10x15 cm (4x6 pollici)'], ['driver', 'Quella impostata nel driver']]), 'La foto si adatta da sola alla carta della stampante.'),
+      row('Permetti la stampa', tick2('printOn')), row('Stampante', select('printer', [['', pr.length ? 'Predefinita di Windows' : 'Nessuna stampante trovata'], ...pr.map((p) => [p.name, p.label])], () => openTab('stampa'))),
+      row('Carta', paper), row('', found),
+      row('Stampante di Windows', el('div', { className: 'row' }, btn('Preferenze del driver', async () => { if (!(await api.printPrefs())) toast('Scegli prima una stampante'); }, 'btn'), btn('Annulla stampe in coda', async () => toast((await api.printClear()) ? 'Coda di stampa svuotata' : 'Non riesco a svuotare la coda'), 'btn'))),
       row('Ingrandimento', num('zoom', 80, 115), 'In percentuale: serve a togliere o recuperare un bordino.'), row('Copie massime', num('maxCopies', 1, 10)), row('Stampa da sola', tick2('autoPrint'), 'Stampa una copia appena la foto è pronta.'),
       row('Prova', btn('Stampa una pagina di prova', async () => { await flush(); const shot = treat(sample, 1800); const o = await compose(C.layouts[0], [shot], C); const r = await api.print({ data: await jpg(toPortrait(o.print)), copies: 1 }); toast(r.ok ? 'Prova inviata alla stampante' + (r.paper ? `. Carta: ${r.paper.name}, ${r.paper.size} mm, area di stampa ${r.paper.area} mm` : '') : 'Stampa non riuscita: ' + r.error, 15000); }, 'btn')),
       el('p', { className: 'lead', textContent: 'Le strisce escono due per foglio, affiancate. Per separarle usa il taglio 5x15 del driver, se la stampante lo ha, o una taglierina.' })];
