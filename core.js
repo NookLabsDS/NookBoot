@@ -21,6 +21,9 @@ const DEFAULTS = {
   layouts: ['strisce', 'singola', 'griglia'],
   theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', deco: '#2f7a4f', titleColor: '', subColor: '', font: 'Pacifico', titleSize: 100, decor: 'ghirlanda', border: 6, round: false,
   homeText: 'Scegli, sorridi e porta la foto sul telefono', qrText: 'Inquadra e scarica', thanksText: 'Grazie!',
+  // Schermata iniziale: vuoto = come il resto della grafica
+  homeTitle: '', homeTitleOn: true, homeFont: '', homeTitleSize: 100, homeBg: '', homeInk: '', homeBtn: '', homeBtnInk: '', homeBtnSize: 100, homeShape: 'morbidi',
+  homeDecor: '', homeImage: '', homeShade: 62, homePos: 'basso', homeLogo: '', homeNames: {}, galleryText: '',
   logo: '', background: '', overlayL: '', overlayP: '',
   chroma: false, keyAuto: true, bdGuest: true, bdFixed: 'bosco', bdOff: [], keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
   printOn: true, printer: '', paper: '10x15', printV: 2, autoPrint: false, maxCopies: 3, zoom: 100,
@@ -105,7 +108,7 @@ app.whenReady().then(async () => {
 // ---------- impostazioni ----------
 const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => fn(...a));
 
-const info = () => ({ version: updater.VERSION, portable: updater.portable(), cfg, base: base(), eventDir: eventDir(), count: db.length, prints: db.reduce((n, s) => n + (s.prints || 0), 0), addresses: addresses(), shareError: share.error });
+const info = () => ({ version: updater.VERSION, portable: updater.portable(), cfg, homeDefaults: Object.fromEntries(Object.entries(DEFAULTS).filter(([k]) => /^(home|galleryText)/.test(k))), base: base(), eventDir: eventDir(), count: db.length, prints: db.reduce((n, s) => n + (s.prints || 0), 0), addresses: addresses(), shareError: share.error });
 handle('info', info);
 handle('save-cfg', async (patch) => {
   const before = { ...cfg };
