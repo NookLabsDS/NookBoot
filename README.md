@@ -10,7 +10,7 @@ Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, ef
 
 Natale, compleanni, matrimoni, lauree, Halloween e altre: cambiano sfondi, scritte, voci, musica e oggetti di ogni schermata. Ogni occasione ha la sua cartella di foto.
 
-![Le schermate di nove feste](docs/feste.jpg)
+![Le schermate di nove feste](docs/schermate.jpg)
 
 ## Portali dove vuoi
 
