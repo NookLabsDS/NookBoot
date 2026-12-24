@@ -14,7 +14,7 @@ const noXmas = ['scene', 'sfondi'].flatMap((k) => Object.keys(STOCK[k]).map((id)
 const pics = (k) => (STOCK.sfondi[k]?.festa ? { background: `stock:sfondi/${k}`, decor: 'nessuna', bdFixed: `f:stock:scene/${k}`, bdOff: noXmas.filter((x) => x !== `f:stock:scene/${k}`) } : { bdOff: noXmas, bdFixed: 'stelle' });
 const T = (label, theme, o, topics = [theme, 'festa']) => ({ label, look: () => { const { label: _, ...t } = THEMES[theme]; return { ...t, theme, festa: FESTE[theme] ? theme : 'semplice', cheeseText: FESTE[theme]?.posa || 'Sorridete!', eventName: label, eventSub: '', xmas: false, ...pics(FESTE[theme] ? theme : ''), countSound: 'marimba', fxList: byTopic(...topics), ...o }; } });
 export const READYMADE = {
-  natale: { label: 'Natale', look: () => ({}) },
+  natale: { label: 'Natale', look: () => ({ background: 'stock:sfondi/velluto', decor: 'nessuna' }) },
   compleanno: T('Compleanno', 'compleanno', { bgMusic: 'festa', eventName: 'Buon Compleanno', readyMusic: 'compleanno', homeShape: 'tondi' }),
   matrimonio: T('Matrimonio', 'matrimonio', { bgMusic: 'romantica', eventName: 'Viva gli Sposi', readyMusic: 'nozze', countSound: 'campanelli', homeShape: 'tondi' }),
   capodanno: T('Capodanno', 'capodanno', { background: 'stock:sfondi/capodanno', decor: 'nessuna', bdFixed: 'f:stock:scene/terrazza', bdOff: noXmas.filter((x) => x !== 'f:stock:scene/terrazza'), bgMusic: 'festa', eventName: 'Buon Anno', readyMusic: 'fanfara', countSound: 'timpani' }),

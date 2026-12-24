@@ -25,6 +25,10 @@ Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, ef
 
 La più recente è in alto.
 
+### 1.16.0 · 24 dicembre 2026
+- Natale con la cornice fotografica: velluto rosso, abete e lanterne su schermate e stampe. La ghirlanda disegnata resta fra le decorazioni.
+- Luce sistemata da sola: le foto scure si schiariscono e il giallo delle lampade si toglie. Le foto già giuste non cambiano. Si spegne nella scheda "Fotocamera".
+
 ### 1.15.0 · 24 dicembre 2026
 - Ogni schermata segue la festa: iniziale, attesa, scelta, posa, conto alla rovescia, risultato, scatti, saluto finale e pagina sul telefono.
 - 8 feste nuove: 18 anni, anniversario, comunione e cresima, nascita, Carnevale, Pasqua, Epifania, estate.

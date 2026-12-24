@@ -7,7 +7,7 @@ const w=await app.firstWindow();w.setDefaultTimeout(8000);w.on('pageerror',e=>{b
 const cfg=()=>JSON.parse(fs.readFileSync(D+'/impostazioni.json')),pic=()=>w.waitForTimeout(700).then(()=>w.evaluate(()=>document.querySelector('#sheet canvas').toDataURL()));
 await w.click('#tabs button:has-text("Grafica")');await w.waitForSelector('.pick:has-text("Bosco")');let a=await pic(),b;
 const row=t=>w.locator('.f').filter({has:w.locator(`label:text-is("${t}")`)});
-const cambia=async(n,fn)=>{await fn();b=await pic();ok(n,a!==b);a=b};
+const cambia=async(n,fn)=>{await fn();b=await pic();for(let i=0;i<4&&a===b;i++)b=await pic();ok(n,a!==b);a=b};
 await cambia('titolo',()=>row('Titolo').locator('input').fill('Auguri a tutti'));
 await cambia('carattere',async()=>{await row('Carattere del titolo').locator('.btn').click();await w.waitForTimeout(500);ok('diciassette caratteri',await w.locator('#picker .pick').count()===17);await w.screenshot({path:T+'/l/f1.png'});ok('tutti caricati',await w.evaluate(()=>[...document.fonts].every(f=>f.status!=='error')&&[...document.fonts].filter(f=>f.status==='loaded').length>=17));await w.click('#picker .pick:has-text("Corsivo elegante")')});
 await cambia('grandezza',()=>row('Grandezza del titolo').locator('input').fill('60'));
@@ -16,7 +16,7 @@ for(const [t,v] of [['Colore sfondo','#204080'],['Colore scritte','#ffee00'],['C
 await cambia('bordo',()=>row('Bordo delle foto').locator('input').fill('20'));await cambia('angoli',()=>row('Angoli tondi').locator('input').check());
 await row('Frase iniziale').locator('input').fill('Ciao!');await w.waitForTimeout(600);
 let c=cfg();ok('salvato',c.eventName==='Auguri a tutti'&&c.bg==='#204080'&&c.homeText==='Ciao!'&&c.border===20&&c.round===true);
-ok('stampa insieme al QR',c.look===7&&c.printOn===true&&c.shareOn===true&&c.reviewSeconds===60);
+ok('stampa insieme al QR',c.look===8&&c.printOn===true&&c.shareOn===true&&c.reviewSeconds===60);
 await w.click('#tabs button:has-text("Stampa")');await row('Permetti la stampa').locator('input').uncheck();await w.waitForTimeout(600);ok('la stampa si spegne',cfg().printOn===false);
 await w.click('#start');await w.waitForTimeout(400);ok('frase iniziale',(await w.textContent('#screen')).includes('Ciao!'));
 await w.evaluate(()=>location.reload());await w.waitForTimeout(1500);ok('resta spenta',await w.evaluate(async()=>true)&&cfg().printOn===false);

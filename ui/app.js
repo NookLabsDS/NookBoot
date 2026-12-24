@@ -6,6 +6,7 @@ import { FESTE, festaId, festaOf, ornaments, corners } from './feste.js';
 import { LOOK, READYMADE, snapshot } from './occasioni.js';
 import { EFFECTS, SLOTS, TOPICS, byTopic, drawEffects, effectIcon, Faces } from './effetti.js';
 import { loadBody, bodyReady, cutout } from './vestiti.js';
+import { fixLight } from './luce.js';
 import { tools } from './filtri.js';
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 
@@ -373,7 +374,8 @@ async function photoFlow(id, layout) {
     frozen = false;
     show('shooting', el('div', { className: 'pill', textContent: n > 1 ? `Foto ${i + 1} di ${n}` : 'Guarda l\'obiettivo' }));
     await countdown(i ? C.nextCountdown : C.countdown, id, undefined, i ? '' : C.startText);
-    const pic = await takePhoto(); check(id);
+    let pic = await takePhoto(); check(id);
+    if (C.autoLight && source !== 'demo') try { const [w, h] = dim(pic); if (C.fx) await faces.load().catch(() => {}); const fixed = fixLight(pic, faces.still(pic, w, h)); if (fixed !== pic) { pic.close?.(); pic = fixed; } } catch (e) { console.error(e); } // se non riesce resta la foto com'è
     flash(); count.hidden = true;
     const c = treat(pic, 2400); pic.close?.(); shots.push(c);
     frozen = true; // mostra per un attimo la foto appena scattata
@@ -730,6 +732,8 @@ function tints(value, put) {
 }
 const TITLE = 'Colore del titolo', SUB = 'Colore seconda riga e data';
 const select = (k, opts, after) => { const s = el('select', { onchange: async (e) => { set(k, e.target.value); await flush(); after?.(); } }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t }))); s.value = C[k]; if (s.selectedIndex < 0) s.selectedIndex = 0; return s; };
+// La cornice fotografica di una festa copre colori e disegni: cambiando tema o decorazione lascia il posto
+function dropFrame() { if (stockItem(C.background || '')?.festa) set('background', ''); }
 const imgPick = (k) => el('div', { className: 'row' }, C[k] ? el('img', { src: assetUrl(C[k]), style: 'height:46px;max-width:120px;object-fit:contain' }) : null,
   btn(C[k] ? 'Cambia' : 'Scegli immagine', async () => {
     const f = await pickBg(k); if (!f) return;
@@ -894,7 +898,7 @@ const TABS = {
       el('h1', { textContent: 'Prima volta', style: 'font-size:20px;margin-top:26px' }),
       el('ol', {}, ...['Installa digiCamControl e chiudi EOS Utility, che altrimenti tiene occupata la macchina.', 'Apri digiCamControl, vai in File, Settings, Webserver e attiva il server web e le azioni dal server web. Poi chiudilo e riaprilo.', 'Sulla Canon: ghiera su M, qualità JPG (non RAW), spegnimento automatico disattivato, obiettivo su MF dopo aver messo a fuoco.', 'Collega il cavo USB, accendi la macchina e premi Collega di nuovo.'].map((t) => el('li', { textContent: t }))),
       btn('Apri il sito di digiCamControl', () => api.openSite(), 'btn'));
-    parts.push(row('Anteprima a specchio', tick2('mirror'), 'Solo sullo schermo: le foto restano dritte.'), row('Microfono per i video', select('micId', list('audioinput'))));
+    parts.push(row('Sistema la luce da sola', tick2('autoLight'), 'Schiarisce le foto scure e toglie il giallo delle lampade. Quelle già giuste non cambiano. Vale per le foto, non per GIF e video.'), row('Anteprima a specchio', tick2('mirror'), 'Solo sullo schermo: le foto restano dritte.'), row('Microfono per i video', select('micId', list('audioinput'))));
     return parts;
   }],
   schermata: ['Schermate', async () => [...head('Schermate', 'Quello che vedono gli ospiti. Colori, carattere, sfondo, decorazione e pulsanti valgono per tutte le schermate.'),
@@ -935,13 +939,13 @@ const TABS = {
     } }, thumb((await compose(k, [thumbShot], C)).share, 240), l.label), btn('Modifica', () => editLayout(k), 'btn')));
     await fonts();
     for (const [k, t] of Object.entries(THEMES)) themePics[k] = thumb((await compose(LAYOUTS.singola, [thumbShot], { ...C, ...t, theme: k, logo: '', background: '', overlayL: '' })).print, 240);
-    const themes = el('div', { className: 'row' }, ...Object.entries(THEMES).map(([k, t]) => { const s = el('div', { className: 'sw', textContent: 'Aa' }); s.replaceChildren(themePics[k] || 'Aa'); return el('button', { className: 'pick' + (C.theme === k ? ' on' : ''), onclick: () => { const { label, ...v } = t; for (const [a, b] of Object.entries(v)) { C[a] = b; pending[a] = b; } set('theme', k, { redraw: true }); applyTheme(); } }, s, t.label); }));
+    const themes = el('div', { className: 'row' }, ...Object.entries(THEMES).map(([k, t]) => { const s = el('div', { className: 'sw', textContent: 'Aa' }); s.replaceChildren(themePics[k] || 'Aa'); return el('button', { className: 'pick' + (C.theme === k ? ' on' : ''), onclick: () => { const { label, ...v } = t; for (const [a, b] of Object.entries(v)) { C[a] = b; pending[a] = b; } dropFrame(); set('theme', k, { redraw: true }); applyTheme(); } }, s, t.label); }));
     return [...head('Grafica', 'Qui sotto cambi ogni modello da solo. Più giù trovi il tema generale, che vale per tutto il resto.'),
       row('Modelli', el('div', {}, lay, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Crea un modello', () => editLayout(), 'btn'))), 'Tocca un modello per mostrarlo o nasconderlo agli ospiti: quelli attivi hanno il bordo verde. Modifica cambia sfondo, cornice, logo e numero di foto.'),
       row('Tema generale', themes),
       row('Titolo', text('eventName')), row('Mostra il titolo', tick2('titleOn'), 'Sui fogli. Sulla schermata iniziale resta.'), row('Mostra la seconda riga', tick2('subOn')), row('Seconda riga', text('eventSub')), row('Scrivi la data', tick2('date')),
       row('Carattere del titolo', fontPick(() => C.font, () => C.eventName, (k) => { set('font', k); applyTheme(); })), row('Grandezza del titolo', range('titleSize', 50, 130)),
-      row('Decorazione', select('decor', Object.entries(DECOR))),
+      row('Decorazione', select('decor', Object.entries(DECOR), () => { if (C.decor !== 'nessuna' && stockItem(C.background || '')?.festa) { dropFrame(); openTab(tab); } }), stockItem(C.background || '')?.festa ? 'Ora c\'è la cornice fotografica: scegliendo una decorazione disegnata, la cornice si toglie.' : ''),
       row(TITLE, tints(C.titleColor, (v) => set('titleColor', v))), row(SUB, tints(C.subColor, (v) => set('subColor', v)), 'Sui fogli. Auto segue il tema e resta leggibile sulle foto.'),
       row('Colore sfondo', color('bg')), row('Colore scritte', color('ink'), 'Schermate degli ospiti, bordo delle foto e scritte in Auto.'), row('Colore dettagli', color('accent')), row('Colore rami e abeti', color('deco'), 'Vale anche per una parte di coriandoli e fuochi.'),
       row('Bordo delle foto', range('border', 0, 24), 'Tutto a sinistra: nessun bordo.'), row('Angoli tondi', tick2('round')),
@@ -1211,15 +1215,16 @@ function editLayout(id) {
     if (L.hole) { arrange(L, Math.min(keep, maxN())); return toast('Cornice inserita: le foto vanno nella sua apertura'); }
     toast(h.list.length === 1 ? 'Cornice inserita: la foto va nella parte trasparente' : `Cornice inserita: ${h.list.length} foto messe nelle parti trasparenti`);
   };
+  const unframe = () => { if (stockItem(val('background') || '')?.festa) st.background = ''; }; // come dropFrame, solo per questo modello
   function looks() {
     const col = (k) => el('input', { type: 'color', value: val(k), oninput: (e) => put(k, e.target.value) });
     const txt = (k) => el('input', { type: 'text', value: st[k] ?? '', placeholder: C[k], oninput: (e) => { if (e.target.value) st[k] = e.target.value; else delete st[k]; changed(); } });
     const flag = (k) => el('input', { type: 'checkbox', checked: val(k), onchange: (e) => put(k, e.target.checked, true) });
-    const pick = (k, opts) => { const s = el('select', { onchange: (e) => put(k, e.target.value) }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t }))); s.value = val(k); return s; };
+    const pick = (k, opts, after) => { const s = el('select', { onchange: (e) => { put(k, e.target.value); after?.(e.target.value); } }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t }))); s.value = val(k); return s; };
     const theme = el('select', { onchange: (e) => {
       const { label, ...t } = THEMES[e.target.value] || {};
       for (const k of ['bg', 'ink', 'accent', 'deco', 'font', 'decor', 'border', 'round', 'theme', 'titleColor', 'subColor']) delete st[k];
-      if (label) Object.assign(st, t, { theme: e.target.value });
+      if (label) { Object.assign(st, t, { theme: e.target.value }); unframe(); } else if (st.background === '') delete st.background;
       looks(); changed();
     } }, el('option', { value: '', textContent: 'Quello generale' }), ...Object.entries(THEMES).map(([k, t]) => el('option', { value: k, textContent: t.label })));
     theme.value = st.theme || '';
@@ -1228,7 +1233,7 @@ function editLayout(id) {
       row('Immagine di sfondo', img('background', bgIn), 'Riempie il foglio, dietro alle foto.'), row('Colore sfondo', col('bg')),
       row('Cornice', img('overlay', frameIn), 'Le foto vanno da sole nell\'apertura. Va bene anche un tuo PNG con le parti trasparenti.'),
       row('Logo', img('logo', () => { L.logoBox ||= logoBox(); sel = 'logo'; }), 'Poi trascinalo sul foglio dove vuoi.'),
-      row('Decorazione', pick('decor', Object.entries(DECOR))),
+      row('Decorazione', pick('decor', Object.entries(DECOR), (v) => { if (v !== 'nessuna') { unframe(); looks(); } })),
       row('Bordo delle foto', el('input', { type: 'range', min: 0, max: 24, value: val('border'), oninput: (e) => put('border', +e.target.value) })),
       row('Angoli tondi', el('input', { type: 'checkbox', checked: val('round'), onchange: (e) => put('round', e.target.checked) })),
       row('Mostra il titolo', flag('titleOn')), ...(val('titleOn') ? [row('Titolo', txt('eventName'), 'Vuoto: usa quello generale.')] : []), row('Mostra la seconda riga', flag('subOn')), ...(val('subOn') ? [row('Seconda riga', txt('eventSub'))] : []), row('Mostra la data', flag('date')),

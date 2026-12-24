@@ -24,6 +24,7 @@ const DEFAULTS = {
   modes: { photo: true, gif: true, boomerang: true, video: true, scan: true },
   source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
   countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 60, sounds: true, volume: 80, voice: true, voiceName: 'sara', cheeseText: 'Sorridi! Cheese!', cheeseAt: 3, startText: 'Guardate l\'obiettivo!', readyText: 'Che bella foto!', countSound: 'bip', shotSound: 'otturatore', readyMusic: 'jingle', filters: true, gallery: true, pin: '1234', osk: true,
+  autoLight: true, // foto scure o giallastre corrette da sole
   festa: '', ornaments: true, liveDeco: true, // tema delle schermate: vuoto = segue il tema della grafica
   hello: true, helloText: '', helloFx: true, // saluto a chi si avvicina
   attract: true, attractAfter: 60, attractSecs: 6, attractPhotos: true, attractText: 'Tocca per iniziare', bgMusic: 'carillon', bgVol: 50, bgOwn: [], // schermo d'attesa
@@ -75,6 +76,10 @@ function loadCfg() {
   if (cfg.look < 7) { // 1.15.0: i nuovi sfondi non compaiono da soli in una festa che non è la loro
     cfg.look = 7; const hide = (o) => ({ ...o, bdOff: [...new Set([...(o.bdOff || []), ...SCENES.filter((x) => !x.endsWith('/' + o.theme))])] });
     cfg.bdOff = hide(cfg).bdOff; cfg.occasions = (cfg.occasions || []).map((o) => (o.look ? { ...o, look: hide(o.look) } : o));
+  }
+  if (cfg.look < 8) { // 1.16.0: il Natale con la ghirlanda disegnata passa alla cornice fotografica; i modelli con un aspetto proprio non cambiano
+    cfg.look = 8; const photo = (o) => { if (o.theme !== 'natale' || o.decor !== 'ghirlanda' || o.background) return o; return { ...o, background: 'stock:sfondi/velluto', decor: 'nessuna', custom: (o.custom || []).map((m) => (m.style && (m.style.theme || m.style.decor) && m.style.background === undefined ? { ...m, style: { ...m.style, background: '' } } : m)) }; };
+    const p = photo(cfg); cfg.background = p.background; cfg.decor = p.decor; cfg.custom = p.custom; cfg.occasions = (cfg.occasions || []).map((o) => (o.look ? { ...o, look: photo({ theme: 'natale', decor: 'ghirlanda', ...o.look }) } : o));
   }
   if (!c.printV) cfg.paper = '10x15'; // dalla 1.2.3 la carta giusta si trova da sola
 }

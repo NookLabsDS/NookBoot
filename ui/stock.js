@@ -2,12 +2,12 @@
 // o = orizzontale, v = verticale, s = striscia. Nelle impostazioni si salva "stock:sfondi/bosco".
 export const STOCK = {
   sfondi: {
-    bosco: { label: 'Bosco innevato', forms: 'ovs', bg: '#dfeaf1', ink: '#12304a', accent: '#8c2130' },
-    villaggio: { label: 'Villaggio di Natale', forms: 'ovs', bg: '#dfeaf1', ink: '#12304a', accent: '#8c2130' },
-    legno: { label: 'Legno e abete', forms: 'ovs', bg: '#4a2f1b', ink: '#fff4dc', accent: '#ffd27a' },
-    velluto: { label: 'Velluto rosso', forms: 'ovs', bg: '#6d1019', ink: '#fff1cf', accent: '#f0c869' },
-    luci: { label: 'Luci dorate', forms: 'ovs', bg: '#f0dfbd', ink: '#5a3510', accent: '#8a5a1c' },
-    caminetto: { label: 'Caminetto', forms: 'ovs', bg: '#4a2b18', ink: '#fff4dc', accent: '#ffd27a' },
+    bosco: { label: 'Bosco innevato', forms: 'ovs', bg: '#dfeaf1', ink: '#12304a', accent: '#8c2130', festa: 'natale' },
+    villaggio: { label: 'Villaggio di Natale', forms: 'ovs', bg: '#dfeaf1', ink: '#12304a', accent: '#8c2130', festa: 'natale' },
+    legno: { label: 'Legno e abete', forms: 'ovs', bg: '#4a2f1b', ink: '#fff4dc', accent: '#ffd27a', festa: 'natale' },
+    velluto: { label: 'Velluto rosso', forms: 'ovs', bg: '#6d1019', ink: '#fff1cf', accent: '#f0c869', festa: 'natale' },
+    luci: { label: 'Luci dorate', forms: 'ovs', bg: '#f0dfbd', ink: '#5a3510', accent: '#8a5a1c', festa: 'natale' },
+    caminetto: { label: 'Caminetto', forms: 'ovs', bg: '#4a2b18', ink: '#fff4dc', accent: '#ffd27a', festa: 'natale' },
     capodanno: { label: 'Capodanno', forms: 'ovs', bg: '#161514', ink: '#fff1cf', accent: '#f0c869', festa: 'capodanno' },
     compleanno: { label: 'Compleanno', forms: 'ovs', bg: '#46287a', ink: '#ffffff', accent: '#ff7f8f', festa: 'compleanno' },
     diciotto: { label: '18 anni', forms: 'ovs', bg: '#15120d', ink: '#fff3d6', accent: '#e3b04b', festa: 'diciotto' },
