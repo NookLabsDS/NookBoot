@@ -12,6 +12,16 @@ const { printWindows, papers } = require('./lib/print');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // Senza scheda video utilizzabile, sfondo verde ed effetti usano il processore (qui si aprono solo pagine del programma)
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');
+// Accelerazione grafica. "prudente": la scheda ha già fatto cadere il programma, si torna alle scelte normali di Chromium
+const gpuFile = path.join(app.getPath('userData'), 'grafica.json');
+const gpu = (() => { try { return JSON.parse(fs.readFileSync(gpuFile, 'utf8')); } catch { return {}; } })();
+const saveGpu = () => { try { fs.mkdirSync(path.dirname(gpuFile), { recursive: true }); fs.writeFileSync(gpuFile, JSON.stringify(gpu)); } catch { /* vale fino alla chiusura */ } };
+if (gpu.mode === 'off') app.disableHardwareAcceleration();
+else {
+  app.commandLine.appendSwitch('force_high_performance_gpu'); // con due schede sceglie la più veloce
+  if (!gpu.prudente) for (const s of ['ignore-gpu-blocklist', 'enable-gpu-rasterization']) app.commandLine.appendSwitch(s); // anche le schede vecchie che Chromium scarta
+}
+app.on('child-process-gone', (e, d) => { if (d.type === 'GPU' && !['clean-exit', 'killed'].includes(d.reason) && !gpu.prudente) { gpu.prudente = true; saveGpu(); } });
 protocol.registerSchemesAsPrivileged([{ scheme: 'booth', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 
 const FILTERS = ['cagnolino', 'gattino', 'coniglietto', 'rennina', 'santa', 'occhioni', 'boccona', 'nasone', 'faccione', 'alieno', 'scambio', 'liscia', 'trucco']; // filtri stile Snapchat
@@ -133,8 +143,9 @@ app.whenReady().then(async () => {
 // ---------- impostazioni ----------
 const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => fn(...a));
 
-const info = () => ({ version: updater.VERSION, portable: updater.portable(), cfg, defaults: DEFAULTS, base: base(), eventDir: eventDir(), count: db.length, prints: db.reduce((n, s) => n + (s.prints || 0), 0), addresses: addresses(), shareError: share.error });
+const info = () => ({ gpu: { mode: gpu.mode || 'auto' }, version: updater.VERSION, portable: updater.portable(), cfg, defaults: DEFAULTS, base: base(), eventDir: eventDir(), count: db.length, prints: db.reduce((n, s) => n + (s.prints || 0), 0), addresses: addresses(), shareError: share.error });
 handle('info', info);
+handle('gpu', (mode) => { gpu.mode = mode; delete gpu.prudente; saveGpu(); setTimeout(() => { app.relaunch(); app.quit(); }, 700); });
 handle('save-cfg', async (patch) => {
   const before = { ...cfg };
   cfg = { ...cfg, ...patch };

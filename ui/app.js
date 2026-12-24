@@ -4,8 +4,9 @@ import { makeFilm, pickBest, filmSeconds } from './film.js';
 import { rim, arrange, holes, THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, frame, scene, family, fonts, backdrops, backdrop, Chroma } from './render.js';
 import { FESTE, festaId, festaOf, ornaments, corners } from './feste.js';
 import { LOOK, READYMADE, snapshot } from './occasioni.js';
-import { EFFECTS, SLOTS, TOPICS, byTopic, drawEffects, effectIcon, Faces } from './effetti.js';
+import { EFFECTS, SLOTS, TOPICS, byTopic, drawEffects, effectIcon, Faces, speed } from './effetti.js';
 import { loadBody, bodyReady, cutout } from './vestiti.js';
+import { drawDemo, poses, studio } from './persone.js';
 import { fixLight } from './luce.js';
 import { tools } from './filtri.js';
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
@@ -21,21 +22,7 @@ function toast(t, ms = 5000) { const x = $('#toast'); x.textContent = t; x.class
 
 // ============ sorgente immagine ============
 const live = { src: null, stamp: 0, status: { state: 'wait', text: '' } };
-const demo = canvas(1200, 800);
-function drawDemo(t, c = demo) {
-  const g = c.getContext('2d'), w = c.width, h = c.height, u = h / 800;
-  g.fillStyle = '#2fae4a'; g.fillRect(0, 0, w, h);
-  const sx = Math.sin(t / 900) * 26 * u;
-  for (const [x, col, skin, hair, k] of [[0.36, '#c0392b', '#e8b48f', '#3a241a', 0], [0.64, '#2c5f8a', '#c98e68', '#1d1512', 1]]) {
-    const cx = w * x + sx * (k ? -1 : 1), cy = h * 0.42 + Math.cos(t / 700 + k) * 9 * u;
-    g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy + 420 * u, 190 * u, 270 * u, 0, 0, 7); g.fill();
-    g.fillStyle = skin; g.fillRect(cx - 34 * u, cy + 80 * u, 68 * u, 100 * u);
-    g.fillStyle = hair; g.beginPath(); g.arc(cx, cy - 18 * u, 122 * u, 0, 7); g.fill();
-    g.fillStyle = skin; g.beginPath(); g.ellipse(cx, cy + 14 * u, 96 * u, 112 * u, 0, 0, 7); g.fill();
-    g.fillStyle = '#221a18'; for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * 36 * u, cy, 9 * u, 0, 7); g.fill(); }
-    g.strokeStyle = '#7b2d26'; g.lineWidth = 8 * u; g.beginPath(); g.arc(cx, cy + 32 * u, 40 * u, 0.25, Math.PI - 0.25); g.stroke();
-  }
-}
+const demo = canvas(1200, 800); drawDemo(0, demo);
 let cam = null; // video della webcam
 let source = '';
 let decoding = false;
@@ -67,12 +54,24 @@ async function openSource() {
 // ============ effetti sul viso ============
 const faces = new Faces();
 let fxNow = [], fxHold = 0; // effetti addosso adesso
+// Con gli effetti addosso si mostra l'immagine su cui sono stati cercati i visi: così l'effetto resta attaccato a chi si muove
+let match = null; const spare = [canvas(16, 16), canvas(16, 16)];
+const shown = () => (match && fxNow.length && match.of === source && performance.now() - match.at < 700 ? match : { src: live.src, stamp: live.stamp });
+const covered = () => inGuest && guest.classList.contains('solid'); // schermata piena: l'immagine dal vivo non si vede
 (async () => { // cerca i visi per conto suo, senza rallentare l'immagine dal vivo
   let seen = -1;
   for (;;) {
     const t = performance.now();
-    if (fxNow.length && faces.net && live.src && !frozen && t - fxHold > 250 && (source !== 'dslr' || seen !== live.stamp)) { seen = live.stamp; const [w, h] = dim(live.src); try { if (w) faces.live(live.src, w, h); } catch (e) { console.warn(e); faces.stumble(); } }
-    await sleep(Math.max(20, (performance.now() - t) * 0.6));
+    if (fxNow.length && faces.net && live.src && !frozen && !covered() && t - fxHold > 250 && (source !== 'dslr' || seen !== live.stamp)) {
+      seen = live.stamp; const [w, h] = dim(live.src);
+      try {
+        if (w && faces.helper?.find) {
+          const c = spare.find((x) => x !== match?.src), of = source; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } c.getContext('2d').drawImage(live.src, 0, 0);
+          await faces.soon(c, w, h); match = { src: c, stamp: seen + performance.now() / 1e9, at: performance.now(), of };
+        } else if (w) await faces.soon(live.src, w, h);
+      } catch (e) { console.warn(e); faces.stumble(); }
+    }
+    await sleep(faces.helper?.find ? 5 : Math.max(20, (performance.now() - t) * 0.6));
   }
 })();
 let fxPart = 'viso'; // parte del viso aperta nelle impostazioni
@@ -84,16 +83,19 @@ const NONE = 'nessuno'; // sfondo verde acceso, ma la foto resta com'è
 let bdId = null, bdImg = null, frozen = false;
 async function setBackdrop(id) { bdId = id; bdImg = id && id !== NONE ? await backdrop(id) : null; }
 const dim = (s) => [s.videoWidth || s.width, s.videoHeight || s.height];
+// Dal vivo lo sfondo si rimpicciolisce una volta sola, non a ogni fotogramma
+let lite = null;
+function small(im, w, h) { if (lite?.im === im && lite.c.width >= w) return lite.c; const c = canvas(w, h); cover(c.getContext('2d'), im, { x: 0, y: 0, w, h }); lite = { im, c }; return c; }
 // Applica lo sfondo a un'immagine e restituisce una tela 3:2
-function treat(src, w, target, bg = bdImg) {
+function treat(src, w, target, bg = bdImg, seen = null) { // seen: visi già trovati in questa immagine
   const c = target || canvas(w, (w * 2) / 3), fine = target ? 0 : c.width > 1200 ? 2 : 1; // 0 dal vivo, 1 fotogramma di GIF e boomerang, 2 foto
   const g = c.getContext('2d');
-  const b = { x: 0, y: 0, w: c.width, h: c.height };
-  if (C.chroma && bg) { cover(g, bg, b); cover(g, C.keyMode === 'persona' && bodyReady() && src !== sample ? cutout(tools(), src, fine, source === 'dslr' ? live.stamp : undefined) : chroma.key(src, C, !target), b); } else cover(g, src, b);
-  if (fxNow.length && faces.net && src !== sample) {
+  const b = { x: 0, y: 0, w: c.width, h: c.height }, test = poses.includes(src); if (target && bg) bg = small(bg, c.width, c.height);
+  if (C.chroma && bg) { cover(g, bg, b); cover(g, C.keyMode === 'persona' && bodyReady() && !test ? cutout(tools(), src, fine, match?.src === src ? match.stamp : source === 'dslr' ? live.stamp : undefined) : chroma.key(src, C, !target), b); } else cover(g, src, b);
+  if (fxNow.length && faces.net && !test) {
     const [w0, h0] = dim(src), k = Math.max(c.width / w0, c.height / h0), W = w0 * k, H = h0 * k;
     let list = [];
-    try { if (target) list = faces.faces; else if (src === live.src) { fxHold = performance.now(); list = faces.live(src, w0, h0); } else list = faces.still(src, w0, h0); } catch (e) { console.error(e); faces.stumble(); }
+    try { if (seen || target) list = seen || faces.faces; else if (src === live.src) { fxHold = performance.now(); list = faces.live(src, w0, h0); } else list = faces.still(src, w0, h0); } catch (e) { console.error(e); faces.stumble(); }
     g.save(); g.translate((c.width - W) / 2, (c.height - H) / 2); try { drawEffects(g, list, W, H, fxNow, C.fxList, fine); } catch (e) { console.error(e); } g.restore();
   }
   return c;
@@ -102,12 +104,17 @@ const stage = $('#stage'), mini = $('#miniLive');
 stage.width = 1056; stage.height = 704; mini.width = 480; mini.height = 320;
 let peek = false; // la schermata iniziale si vede in piccolo nelle impostazioni
 let inGuest = false, recording = null; // in registrazione lo schermo ricopia il video già composto
+// Si ridisegna quando arriva un'immagine nuova, non a ogni giro dello schermo: la Canon ne manda molte meno di 60 al secondo
+let drawn = { src: null, stamp: -1, at: 0 };
 function tick(t) {
   requestAnimationFrame(tick);
-  if (source === 'demo') drawDemo(t);
+  const reflex = source === 'dslr', now = shown(), fresh = reflex || now === match ? now.stamp !== drawn.stamp || now.src !== drawn.src : true;
+  if (!recording && t - drawn.at < (fresh ? (reflex || now === match ? 0 : 30) : fxNow.length ? 45 : 150)) return; // gli effetti animati si muovono anche tra un'immagine e l'altra
+  drawn = { src: now.src, stamp: now.stamp, at: t };
+  if (source === 'demo') drawDemo(t, demo);
   if (recording) { stage.getContext('2d').drawImage(recording, 0, 0); return; }
-  if (!live.src || frozen || !dim(live.src)[0]) return;
-  try { if (!inGuest) treat(live.src, 0, mini); if (inGuest || peek) treat(live.src, 0, stage, inGuest ? bdImg : null); } catch {}
+  if (!live.src || frozen || covered() || !dim(live.src)[0]) return;
+  try { if (!inGuest) treat(now.src, 0, mini); if (inGuest || peek) treat(now.src, 0, stage, inGuest ? bdImg : null); } catch {}
 }
 requestAnimationFrame(tick);
 
@@ -211,12 +218,12 @@ async function peekHome() {
   if (!peek) return;
   const n = ++peekRun; applyTheme();
   if (peekWhat === 'scelta') {
-    const items = []; for (const k of C.layouts.slice(0, 5)) { const l = layoutsOf(C)[k]; if (l) items.push(el('button', {}, thumb((await compose(k, [thumbShot], C)).share, 420), l.label)); }
+    const items = []; for (const k of C.layouts.slice(0, 5)) { const l = layoutsOf(C)[k]; if (l) items.push(el('button', {}, thumb((await compose(k, studio, C)).share, 420), l.label)); }
     if (!peek || n !== peekRun) return;
     return show('solid', el('h2', { textContent: festaOf(C).scelta }), el('div', { className: 'cards' + (items.length > 3 ? ' many' : '') }, ...items), btn('Annulla', () => {}, 'link'));
   }
   if (peekWhat === 'fine') {
-    const o = (await compose(C.layouts[0], [sample], C)).share; if (!peek || n !== peekRun) return;
+    const o = (await compose(C.layouts[0], studio, C)).share; if (!peek || n !== peekRun) return;
     return show('solid', el('div', { className: 'review' }, el('div', { className: 'out' }, o), el('div', { className: 'side' }, el('h2', { textContent: C.qrText }), el('div', { className: 'big' }, btn('Stampa'), btn('Fine', null, 'sec')))));
   }
   show('home', ...homeKids(Object.keys(MODES).filter((m) => C.modes[m])));
@@ -263,7 +270,7 @@ async function attract() {
     const there = inGuest && C.hello && live.src && !frozen && source !== 'demo' && (guest.classList.contains('home') || guest.classList.contains('attesa')); if (!there) { near = 0; ours = false; if (inGuest) seen = performance.now(); continue; }
     try {
       await faces.load(); const [w, h] = dim(live.src); if (!w) continue;
-      const big = faces.live(live.src, w, h).some((f) => { const x = f.points.map((p) => p.x); return Math.max(...x) - Math.min(...x) > 0.075; }), now = performance.now();
+      const big = (await faces.soon(live.src, w, h)).some((f) => { const x = f.points.map((p) => p.x); return Math.max(...x) - Math.min(...x) > 0.075; }), now = performance.now();
       near = big ? near + 1 : 0;
       if (near === 2 && now - seen > AWAY && inGuest) { if (guest.classList.contains('attesa')) home(); if (C.fx && C.helloFx) { fxNow = ['*']; ours = true; } say(C, C.helloText || (Math.random() < 0.6 ? festaOf(C).ciao : HELLO[Math.floor(Math.random() * HELLO.length)])); }
       if (near > 1) seen = now; else if (ours && now - seen > AWAY && guest.classList.contains('home')) { fxNow = []; ours = false; }
@@ -326,7 +333,7 @@ async function begin(mode) {
     let layout = C.layouts[0] || 'singola';
     if (mode === 'photo' && C.layouts.length > 1) {
       const items = [];
-      for (const l of C.layouts) items.push({ id: l, label: layoutsOf(C)[l].label, pic: thumb((await compose(l, [], C))[C.printOn ? 'print' : 'share'], 420) });
+      for (const l of C.layouts) items.push({ id: l, label: layoutsOf(C)[l].label, pic: thumb((await compose(l, studio, C))[C.printOn ? 'print' : 'share'], 420) });
       check(id); layout = await choose(festaOf(C).scelta, items, id); check(id);
     }
     if (C.chroma && !C.bdGuest) { await setBackdrop(C.bdFixed); if (!bdImg && C.bdFixed !== NONE) await setBackdrop('bosco'); check(id); }
@@ -397,7 +404,7 @@ async function scanFlow(id) {
   try {
     while (y < H) {
       await new Promise(requestAnimationFrame); check(id);
-      treat(live.src, 0, now); const t = performance.now() - t0, to = Math.min(H, Math.ceil((t / LONG) * H)); if (t > 700) count.hidden = true;
+      treat(shown().src, 0, now); const t = performance.now() - t0, to = Math.min(H, Math.ceil((t / LONG) * H)); if (t > 700) count.hidden = true;
       if (to > y) { g.drawImage(now, 0, y, W, to - y, 0, y, W, to - y); y = to; }
       const k = stage.width / W, q = stage.height / H; s.drawImage(now, 0, 0, stage.width, stage.height); if (y) s.drawImage(out, 0, 0, W, y, 0, 0, stage.width, y * q);
       s.save(); s.shadowColor = '#35d6ff'; s.shadowBlur = 30 * k; s.fillStyle = '#dff8ff'; s.fillRect(0, y * q - 3 * q, stage.width, 6 * q); s.restore();
@@ -410,7 +417,13 @@ async function scanFlow(id) {
 
 const GW = 600, GH = 400;
 let frameGif = null;
-function snap() { const c = treat(live.src, GW); c.getContext('2d').drawImage(frameGif, 0, 0); return c.getContext('2d').getImageData(0, 0, GW, GH).data; }
+// GIF e boomerang: prima si copiano solo i fotogrammi, a tempo giusto; sfondo ed effetti si mettono dopo, mentre gli ospiti aspettano
+function grab() {
+  const now = shown(), [w, h] = dim(now.src), c = canvas(w, h); c.getContext('2d').drawImage(now.src, 0, 0);
+  let list = null; if (fxNow.length && faces.net) try { list = [...(now === match ? faces.faces : faces.live(c, w, h))]; } catch (e) { console.warn(e); faces.stumble(); }
+  return { c, list };
+}
+function snap({ c: src, list }) { const c = treat(src, GW, undefined, bdImg, list || []); c.getContext('2d').drawImage(frameGif, 0, 0); return c.getContext('2d').getImageData(0, 0, GW, GH).data; }
 async function encodeGif(frames, delay, bounce) {
   const gif = GIFEncoder();
   const enc = [];
@@ -421,22 +434,24 @@ async function encodeGif(frames, delay, bounce) {
   return gif.bytes();
 }
 async function gifFlow(id, mode) {
-  const frames = [];
+  const frames = [], raw = [];
   if (mode === 'gif') {
     for (let i = 0; i < 4; i++) {
       show('shooting', el('div', { className: 'pill', textContent: `Cambia posa: ${i + 1} di 4` }));
       await countdown(i ? 2 : C.countdown, id, i ? 'Cambia posa!' : undefined, i ? '' : C.startText);
-      frames.push(snap()); flash(); count.hidden = true; await sleep(350); check(id);
+      raw.push(grab()); flash(); count.hidden = true; await sleep(350); check(id);
     }
   } else {
     show('shooting', el('div', { className: 'pill', textContent: 'Preparati a muoverti!' }));
     await countdown(C.countdown, id, 'Pronti a muovervi!', C.startText);
     count.textContent = 'Muoviti!'; shotSound(C);
     show('shooting', el('div', { className: 'pill rec', textContent: 'Boomerang' }));
-    for (let i = 0; i < 20; i++) { const t = performance.now(); frames.push(snap()); if (i === 6) count.hidden = true; await sleep(Math.max(0, 90 - (performance.now() - t))); check(id); }
+    for (let i = 0; i < 20; i++) { const t = performance.now(); raw.push(grab()); if (i === 6) count.hidden = true; await sleep(Math.max(0, 90 - (performance.now() - t))); check(id); }
   }
   show('solid', rain(), el('h2', { textContent: festaOf(C).preparo }));
   await sleep(60);
+  if (mode === 'boomerang') for (let i = raw.length - 2; i >= 0; i--) if (raw[i].list && raw[i].list.length < raw[i + 1].list?.length) raw[i].list = raw[i + 1].list; // chi sfugge in un fotogramma si prende dal successivo
+  for (const r of raw) { frames.push(snap(r)); await sleep(0); check(id); }
   const data = await encodeGif(frames, mode === 'gif' ? 450 : 70, mode === 'boomerang');
   check(id);
   await review(id, { mode, ext: 'gif', data });
@@ -452,7 +467,7 @@ async function videoFlow(id) {
     await countdown(C.countdown, id, 'Pronti per il video!', C.startText);
     count.textContent = 'Azione!'; hush(); // la voce non deve finire nel video
     const type = ['video/mp4;codecs=avc1.4D401F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,opus', 'video/mp4', 'video/webm;codecs=vp8,opus'].find((t) => MediaRecorder.isTypeSupported(t));
-    const draw = () => { treat(live.src, 0, c); g.drawImage(fr, 0, 0); };
+    const draw = () => { treat(shown().src, 0, c); g.drawImage(fr, 0, 0); };
     draw();
     recording = c;
     const timer = setInterval(() => { try { draw(); } catch {} }, 40);
@@ -734,6 +749,14 @@ const TITLE = 'Colore del titolo', SUB = 'Colore seconda riga e data';
 const select = (k, opts, after) => { const s = el('select', { onchange: async (e) => { set(k, e.target.value); await flush(); after?.(); } }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t }))); s.value = C[k]; if (s.selectedIndex < 0) s.selectedIndex = 0; return s; };
 // La cornice fotografica di una festa copre colori e disegni: cambiando tema o decorazione lascia il posto
 function dropFrame() { if (stockItem(C.background || '')?.festa) set('background', ''); }
+// Scheda grafica: Chromium la usa da solo; qui si vede se lavora davvero e, se dà problemi, si spegne
+const gpuPick = () => { const s = el('select', { onchange: async () => { await flush(); toast('Riavvio il programma…'); await api.gpu(s.value); } }, el('option', { value: 'auto', textContent: 'Automatica' }), el('option', { value: 'off', textContent: 'Spenta' })); s.value = I.gpu.mode; return s; };
+function gpuText() {
+  const g = canvas(8, 8).getContext('webgl'), x = g?.getExtension('WEBGL_debug_renderer_info'), n = x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; g?.getExtension('WEBGL_lose_context')?.loseContext();
+  const real = n && !/swiftshader|llvmpipe|basic render|software/i.test(n), name = (n.match(/ANGLE \([^,]*, ([^,(]*)/)?.[1] || n).trim(), v = speed.info;
+  return (real ? `In uso: ${name}.` : 'Il programma non trova una scheda grafica utilizzabile e fa tutto il processore: va più lento. Di solito manca il driver della scheda video in Windows.')
+    + (v ? ` Ricerca dei visi: ${v.on === 'GPU' ? `scheda grafica, ${v.gpuMs}` : `processore, ${v.ms}`} millesimi di secondo.` : '') + ' Se vedi difetti sullo schermo, spegnila. Cambiandola il programma si riavvia.';
+}
 const imgPick = (k) => el('div', { className: 'row' }, C[k] ? el('img', { src: assetUrl(C[k]), style: 'height:46px;max-width:120px;object-fit:contain' }) : null,
   btn(C[k] ? 'Cambia' : 'Scegli immagine', async () => {
     const f = await pickBg(k); if (!f) return;
@@ -772,12 +795,19 @@ const pickBg = async (k, w, h) => (k === 'background' ? choosePic('sfondi', 'Sce
 const head = (t, l) => [el('h1', { textContent: t }), el('p', { className: 'lead', textContent: l })];
 
 let sheetT, layoutShown = 0;
-const sample = canvas(1200, 800); drawDemo(0, sample);
+// Le pose dell'anteprima, una per ogni foto del modello; il verde si toglie una volta sola finché non cambiano le regolazioni
+let posed = { key: '', shots: [] };
+function people(l, w, bg) {
+  const L = typeof l === 'object' ? l : layoutsOf(C)[l], key = JSON.stringify([w, C.chroma, C.keyAuto, C.keyColor, C.keyTol, C.keySoft]), n = Math.min(poses.length, L?.photos.length || 1);
+  if (!C.chroma) return studio.slice(0, n);
+  if (posed.key !== key || posed.bg !== bg) posed = { key, bg, shots: [] };
+  for (let i = posed.shots.length; i < n; i++) posed.shots.push(treat(poses[i], w, null, bg));
+  return posed.shots.slice(0, n);
+}
 function sheetSoon() { clearTimeout(sheetT); sheetT = setTimeout(drawSheet, 120); }
 async function drawSheet() {
   const l = C.layouts[layoutShown % Math.max(1, C.layouts.length)] || 'singola';
-  const shot = treat(sample, 1200, null, C.chroma ? await chosen() : null);
-  const o = await compose(l, [shot], C);
+  const o = await compose(l, people(l, 1200, C.chroma ? await chosen() : null), C);
   $('#sheet').replaceChildren(C.printOn ? o.print : o.share);
 }
 // Miniatura di uno sfondo: quelli della raccolta hanno già la loro, senza aprire l'immagine grande
@@ -795,8 +825,7 @@ async function bdPic(id, w) {
 const chosen = async () => C.bdFixed === NONE ? null : (await backdrop(C.bdFixed).catch(() => null)) || backdrop('bosco'); // l'immagine può essere stata tolta
 const previewBackdrop = async () => { bdId = null; bdImg = C.chroma && tab === 'verde' ? await chosen() : null; };
 
-const themePics = {}, thumbShot = canvas(600, 400);
-{ const g = thumbShot.getContext('2d'); g.fillStyle = '#cfd6da'; g.fillRect(0, 0, 600, 400); }
+const themePics = {};
 
 const HOMEKEYS = ['homeTitle', 'homeTitleOn', 'homeFont', 'homeTitleSize', 'homeBg', 'homeInk', 'homeBtn', 'homeBtnInk', 'homeBtnSize', 'homeShape', 'homeDecor', 'homeImage', 'homeShade', 'homePos', 'homeLogo', 'homeNames', 'galleryText', 'homeText'];
 // ============ occasioni ============
@@ -823,7 +852,7 @@ async function newOccasion(name, look) {
   set('occasions', [...l, { id, name: n, look }]); set('occasion', id);
   await useLook(look); toast(`Creata e attiva: ${n}`);
 }
-const lookPic = async (look) => { const c = { ...C, ...snapshot(I.defaults), ...look }; return thumb((await compose(LAYOUTS.singola, [thumbShot], c)).share, 300); };
+const lookPic = async (look) => { const c = { ...C, ...snapshot(I.defaults), ...look }; return thumb((await compose(LAYOUTS.singola, studio, c)).share, 300); };
 
 // ============ riepilogo della serata ============
 let filmBusy = false, filmStop = false, filmCount = 30, filmMusic = null;
@@ -898,7 +927,7 @@ const TABS = {
       el('h1', { textContent: 'Prima volta', style: 'font-size:20px;margin-top:26px' }),
       el('ol', {}, ...['Installa digiCamControl e chiudi EOS Utility, che altrimenti tiene occupata la macchina.', 'Apri digiCamControl, vai in File, Settings, Webserver e attiva il server web e le azioni dal server web. Poi chiudilo e riaprilo.', 'Sulla Canon: ghiera su M, qualità JPG (non RAW), spegnimento automatico disattivato, obiettivo su MF dopo aver messo a fuoco.', 'Collega il cavo USB, accendi la macchina e premi Collega di nuovo.'].map((t) => el('li', { textContent: t }))),
       btn('Apri il sito di digiCamControl', () => api.openSite(), 'btn'));
-    parts.push(row('Sistema la luce da sola', tick2('autoLight'), 'Schiarisce le foto scure e toglie il giallo delle lampade. Quelle già giuste non cambiano. Vale per le foto, non per GIF e video.'), row('Anteprima a specchio', tick2('mirror'), 'Solo sullo schermo: le foto restano dritte.'), row('Microfono per i video', select('micId', list('audioinput'))));
+    parts.push(row('Sistema la luce da sola', tick2('autoLight'), 'Schiarisce le foto scure e toglie il giallo delle lampade. Quelle già giuste non cambiano. Vale per le foto, non per GIF e video.'), row('Accelerazione grafica', gpuPick(), gpuText()), row('Anteprima a specchio', tick2('mirror'), 'Solo sullo schermo: le foto restano dritte.'), row('Microfono per i video', select('micId', list('audioinput'))));
     return parts;
   }],
   schermata: ['Schermate', async () => [...head('Schermate', 'Quello che vedono gli ospiti. Colori, carattere, sfondo, decorazione e pulsanti valgono per tutte le schermate.'),
@@ -936,9 +965,9 @@ const TABS = {
     for (const [k, l] of Object.entries(layoutsOf(C))) lay.append(el('div', { className: 'model' }, el('button', { className: 'pick' + (C.layouts.includes(k) ? ' on' : ''), onclick: () => {
       const has = C.layouts.includes(k); if (has && C.layouts.length === 1) return toast('Serve almeno un formato');
       const v = has ? C.layouts.filter((x) => x !== k) : [...C.layouts, k]; layoutShown = has ? 0 : v.length - 1; set('layouts', v, { redraw: true });
-    } }, thumb((await compose(k, [thumbShot], C)).share, 240), l.label), btn('Modifica', () => editLayout(k), 'btn')));
+    } }, thumb((await compose(k, studio, C)).share, 240), l.label), btn('Modifica', () => editLayout(k), 'btn')));
     await fonts();
-    for (const [k, t] of Object.entries(THEMES)) themePics[k] = thumb((await compose(LAYOUTS.singola, [thumbShot], { ...C, ...t, theme: k, logo: '', background: '', overlayL: '' })).print, 240);
+    for (const [k, t] of Object.entries(THEMES)) themePics[k] = thumb((await compose(LAYOUTS.singola, studio, { ...C, ...t, theme: k, logo: '', background: '', overlayL: '' })).print, 240);
     const themes = el('div', { className: 'row' }, ...Object.entries(THEMES).map(([k, t]) => { const s = el('div', { className: 'sw', textContent: 'Aa' }); s.replaceChildren(themePics[k] || 'Aa'); return el('button', { className: 'pick' + (C.theme === k ? ' on' : ''), onclick: () => { const { label, ...v } = t; for (const [a, b] of Object.entries(v)) { C[a] = b; pending[a] = b; } dropFrame(); set('theme', k, { redraw: true }); applyTheme(); } }, s, t.label); }));
     return [...head('Grafica', 'Qui sotto cambi ogni modello da solo. Più giù trovi il tema generale, che vale per tutto il resto.'),
       row('Modelli', el('div', {}, lay, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Crea un modello', () => editLayout(), 'btn'))), 'Tocca un modello per mostrarlo o nasconderlo agli ospiti: quelli attivi hanno il bordo verde. Modifica cambia sfondo, cornice, logo e numero di foto.'),
@@ -1054,7 +1083,7 @@ const TABS = {
       row('Carta', paper), row('', found),
       row('Stampante di Windows', el('div', { className: 'row' }, btn('Preferenze del driver', async () => { if (!(await api.printPrefs())) toast('Scegli prima una stampante'); }, 'btn'), btn('Annulla stampe in coda', async () => toast((await api.printClear()) ? 'Coda di stampa svuotata' : 'Non riesco a svuotare la coda'), 'btn'))),
       row('Ingrandimento', num('zoom', 80, 115), 'In percentuale: serve a togliere o recuperare un bordino.'), row('Copie massime', num('maxCopies', 1, 10)), row('Stampa da sola', tick2('autoPrint'), 'Stampa una copia appena la foto è pronta.'),
-      row('Prova', btn('Stampa una pagina di prova', async () => { await flush(); const shot = treat(sample, 1800); const o = await compose(C.layouts[0], [shot], C); const r = await api.print({ data: await jpg(printable(o.print), 0.96), copies: 1, test: true }); toast(r.ok ? 'Prova inviata alla stampante' + (r.paper ? `. Carta: ${r.paper.name}, ${r.paper.size} mm, area di stampa ${r.paper.area} mm. Senza bordi: ${r.paper.edges || '?'}` : '') : 'Stampa non riuscita: ' + r.error, 30000); }, 'btn')),
+      row('Prova', btn('Stampa una pagina di prova', async () => { await flush(); const l = C.layouts[0], o = await compose(l, people(l, 1800, C.chroma ? await chosen() : null), C); const r = await api.print({ data: await jpg(printable(o.print), 0.96), copies: 1, test: true }); toast(r.ok ? 'Prova inviata alla stampante' + (r.paper ? `. Carta: ${r.paper.name}, ${r.paper.size} mm, area di stampa ${r.paper.area} mm. Senza bordi: ${r.paper.edges || '?'}` : '') : 'Stampa non riuscita: ' + r.error, 30000); }, 'btn')),
       el('p', { className: 'lead', textContent: 'Le strisce escono due per foglio, affiancate. Per separarle usa il taglio 5x15 del driver, se la stampante lo ha, o una taglierina.' })];
   }],
   condividi: ['QR e telefoni', async () => [...head('QR e telefoni', 'L\'ospite inquadra il QR e scarica i suoi file dal PC. Il telefono deve essere sulla stessa rete Wi-Fi; internet non serve.'),
@@ -1090,7 +1119,7 @@ function editLayout(id) {
     layoutShown = C.layouts.indexOf(L.id);
   };
   const paint = async () => {
-    const n = ++turnN, o = (await compose(L, [treat(sample, 1200)], C)).share;
+    const n = ++turnN, o = (await compose(L, people(L, 1200, C.chroma ? await chosen() : null), C)).share;
     if (n !== turnN) return;
     pic.replaceChildren(thumb(o, 1000)); $('#sheet').replaceChildren(thumb(o, 600));
   };

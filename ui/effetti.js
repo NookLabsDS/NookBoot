@@ -372,6 +372,25 @@ export function effectIcon(id, size = 160) {
 // Il motore sta nel pacchetto compresso: si apre una volta sola
 let engine = null;
 export const motore = () => (engine ||= (async () => { const r = await fetch(new URL('viso/motore.wasm.gz', import.meta.url)); return URL.createObjectURL(new Blob([await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()], { type: 'application/wasm' })); })().catch((e) => { engine = null; throw e; }));
+// Filo a parte per i visi dal vivo (visi-worker.js)
+export const speed = { info: null };
+const store = (v) => { try { if (v === undefined) return localStorage.getItem('visiGpu'); if (v) localStorage.setItem('visiGpu', v); else localStorage.removeItem('visiGpu'); } catch { /* si prova e basta */ } };
+function helper() {
+  return new Promise((ok, no) => {
+    const w = new Worker(new URL('visi-worker.js', import.meta.url)); let wait = null, timer = 0;
+    const die = (m) => { clearTimeout(timer); w.terminate(); const e = new Error('visi: ' + m); no(e); wait?.[1](e); wait = null; };
+    const stop = () => die('fermato'), arm = (ms) => { clearTimeout(timer); timer = setTimeout(() => die('non risponde'), ms); };
+    let line = Promise.resolve(); const one = (im) => new Promise((a, b) => { wait = [a, b]; arm(8000); w.postMessage({ im }, [im]); }), find = (im) => (line = line.catch(() => {}).then(() => one(im))); // uno alla volta
+    w.onerror = (e) => die(e.message || 'non parte');
+    w.onmessage = ({ data: d }) => {
+      if (d.trying) return store('provo'); if (d.dead) return die(d.dead); clearTimeout(timer);
+      if (d.ready) { store(d.ready.error ? 'no' : ''); speed.info = d.ready; return ok({ find, stop }); }
+      const [a, b] = wait || []; wait = null; if (d.failed) return b?.(new Error(d.failed));
+      const N = d.n ? d.out.length / 3 / d.n : 0; a?.(Array.from({ length: d.n }, (_, i) => Array.from({ length: N }, (_, k) => { const q = (i * N + k) * 3; return { x: d.out[q], y: d.out[q + 1], z: d.out[q + 2] }; })));
+    };
+    arm(60000); w.postMessage({ start: { gpu: !store() } });
+  });
+}
 const NEAR = 0.35;
 export class Faces {
   constructor() { this.faces = []; this.next = 0; this.small = document.createElement('canvas'); }
@@ -389,10 +408,12 @@ export class Faces {
   // Dopo troppi errori di fila si ferma e ricomincia da capo alla prossima richiesta
   stumble() { if ((this.bad = (this.bad || 0) + 1) < 5) return; try { this.net?.close(); } catch { /* già fermo */ } this.net = this.ready = null; this.faces = []; this.bad = 0; }
   // box: pezzo dell'immagine da guardare, in frazioni
+  shrink(src, W, H, [x, y, w, h] = [0, 0, 1, 1], width = 640) {
+    const c = this.small, k = Math.min(1, width / (w * W)); c.width = Math.round(w * W * k); c.height = Math.round(h * H * k);
+    c.getContext('2d', { willReadFrequently: true }).drawImage(src, x * W, y * H, w * W, h * H, 0, 0, c.width, c.height); return c;
+  }
   look(src, W, H, box = [0, 0, 1, 1], width = 640) {
-    const [x, y, w, h] = box, c = this.small, k = Math.min(1, width / (w * W)); c.width = Math.round(w * W * k); c.height = Math.round(h * H * k);
-    c.getContext('2d', { willReadFrequently: true }).drawImage(src, x * W, y * H, w * W, h * H, 0, 0, c.width, c.height);
-    const found = this.net.detect(c).faceLandmarks; this.bad = 0;
+    const [x, y, w, h] = box, found = this.net.detect(this.shrink(src, W, H, box, width)).faceLandmarks; this.bad = 0;
     return found.map((l) => l.map((p) => ({ x: x + p.x * w, y: y + p.y * h, z: p.z * w })));
   }
   // Foto finita: si guarda intera e poi a pezzi, così si trovano anche i visi lontani
@@ -405,18 +426,33 @@ export class Faces {
     return out.map((o) => ({ points: o.points, id: this.who(o.m, W) }));
   }
   who(m, W) { const f = this.faces.find((q) => Math.hypot(q.cx - m.x / W, q.cy - m.y / W) < NEAR * 0.5); return f ? f.id : Math.round((m.x / W) * 7); }
+  // Come live(), ma i conti li fa il filo a parte; finché non è pronto, o se non parte, si fanno qui
+  async soon(src, W, H) {
+    if (!this.helper) { this.helper = 'apro'; helper().then((h) => { this.helper = h; }).catch((e) => { console.warn(e); this.helper = 'no'; }); }
+    if (!this.helper.find) return this.live(src, W, H);
+    try {
+      if (src.tagName !== 'CANVAS') { const c = (this.copy ||= document.createElement('canvas')); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } c.getContext('2d').drawImage(src, 0, 0, W, H); src = c; } // l'originale può sparire mentre si aspetta
+      const all = [], add = async (box) => { const [x, y, w, h] = box; for (const l of await this.helper.find(await createImageBitmap(this.shrink(src, W, H, box)))) { const q = l.map((p) => ({ x: x + p.x * w, y: y + p.y * h, z: p.z * w })), m = measure(q, W, H); if (!has(m)) all.push({ q, m }); } };
+      const has = (m) => all.some((o) => Math.hypot(o.m.x - m.x, o.m.y - m.y) < 0.6 * Math.max(m.w, o.m.w));
+      await add([0, 0, 1, 1]);
+      for (const m of this.faces.slice(0, 4).map((f) => measure(f.points, W, H))) if (!has(m)) { const w = Math.min(W, m.w * 4), h = Math.min(H, m.w * 4), x = Math.max(0, Math.min(W - w, m.x - w / 2)), y = Math.max(0, Math.min(H - h, m.y - h / 2)); await add([x / W, y / H, w / W, h / H]); } // chi è lontano sfugge nell'immagine intera: si ricontrolla dov'era
+      const t = performance.now(); if (t - (this.wide || 0) > 700) { this.wide = t; this.tile = ((this.tile || 0) + 1) % 3; await add([this.tile * 0.225, 0, 0.55, 0.8]); } // ogni tanto un pezzo più da vicino, per chi arriva
+      return this.follow(all.map((o) => o.q), W, H);
+    } catch (e) { console.warn(e); this.helper.stop?.(); this.helper = 'no'; return this.faces; }
+  }
+  live(src, W, H) { return this.follow(this.look(src, W, H), W, H); }
   // Dal vivo: segue ogni viso e smorza il tremolio, ma non i movimenti veri
-  live(src, W, H) {
-    const now = this.look(src, W, H), used = new Set(), t = performance.now();
+  follow(now, W, H) {
+    const used = new Set(), t = performance.now();
     const list = now.map((l) => {
       const m = measure(l, W, H), cx = m.x / W, cy = m.y / W, size = m.w / W; let best = null, d = size * 0.9;
       for (const f of this.faces) { const e = Math.hypot(f.cx - cx, f.cy - cy); if (!used.has(f) && e < d) { d = e; best = f; } }
       if (!best) return { points: l, id: this.next++, cx, cy, t };
-      used.add(best); const k = Math.min(1, 0.35 + (d / size) * 9);
+      used.add(best); const k = Math.min(1, 0.35 + (d / size) * 16);
       return { points: l.map((p, i) => { const o = best.points[i]; return { x: o.x + (p.x - o.x) * k, y: o.y + (p.y - o.y) * k, z: o.z + (p.z - o.z) * k }; }), id: best.id, cx, cy, t };
     });
     // un viso perso per un attimo resta dov'era, così l'effetto non lampeggia
-    this.faces = [...list, ...this.faces.filter((f) => !used.has(f) && t - f.t < 350 && !list.some((n) => Math.hypot(n.cx - f.cx, n.cy - f.cy) < 0.08))];
+    this.faces = [...list, ...this.faces.filter((f) => !used.has(f) && t - f.t < (this.helper?.find ? 600 : 350) && !list.some((n) => Math.hypot(n.cx - f.cx, n.cy - f.cy) < 0.08))];
     return this.faces;
   }
 }

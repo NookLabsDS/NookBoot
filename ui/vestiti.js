@@ -29,7 +29,7 @@ function look4(g, people, W, H, still) {
   const S = still > 1 ? 1024 : N, m = canvas(S, Math.round((S * H) / W)), k = m.getContext('2d', { willReadFrequently: true }); k.imageSmoothingQuality = 'high';
   k.drawImage(take(0, 0, W, H), 0, 0, m.width, m.height);
   if (still > 1 || people.length === 1) { // da vicino, una persona alla volta: bordi più precisi
-    for (const p of people) { const s = Math.min(p.w * 5.4, H * 1.2), x = p.x - s / 2, y = p.y - p.w * 1.1; if (s > W * 0.9) continue; const c = take(x, y, s, s), z = canvas(N, N), e = z.getContext('2d'); e.drawImage(c, 0, 0, N, N); e.globalCompositeOperation = 'destination-in'; e.filter = 'blur(6px)'; e.fillRect(12, 12, N - 24, N - 24); k.drawImage(z, (x / W) * m.width, (y / H) * m.height, (s / W) * m.width, (s / H) * m.height); }
+    if (still !== 1) for (const p of people) { const s = Math.min(p.w * 5.4, H * 1.2), x = p.x - s / 2, y = p.y - p.w * 1.1; if (s > W * 0.9) continue; const c = take(x, y, s, s), z = canvas(N, N), e = z.getContext('2d'); e.drawImage(c, 0, 0, N, N); e.globalCompositeOperation = 'destination-in'; e.filter = 'blur(6px)'; e.fillRect(12, 12, N - 24, N - 24); k.drawImage(z, (x / W) * m.width, (y / H) * m.height, (s / W) * m.width, (s / H) * m.height); }
   }
   // dov'è il busto di ognuno e quanto è chiaro il vestito vero
   const sw = 96, sh = Math.round((96 * H) / W), a = canvas(sw, sh), ga = a.getContext('2d', { willReadFrequently: true }); ga.drawImage(m, 0, 0, sw, sh); const M = ga.getImageData(0, 0, sw, sh).data; ga.drawImage(full, t.e, t.f, W * t.a, H * t.d, 0, 0, sw, sh); const C = ga.getImageData(0, 0, sw, sh).data, old = bodies;

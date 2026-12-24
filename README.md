@@ -25,6 +25,13 @@ Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, ef
 
 La più recente è in alto.
 
+### 1.17.0 · 24 dicembre 2026
+- Anteprime con due persone vere al posto dei disegni, in quattro pose: una diversa per ogni foto del modello. Sono immagini create apposta.
+- Programma più veloce: lo schermo si ridisegna solo quando arriva un'immagine nuova e la ricerca dei visi lavora in un filo a parte, senza bloccare i tocchi.
+- Boomerang con gli effetti ripreso a tempo giusto: sfondo, vestiti e filtri si aggiungono dopo, mentre si aspetta.
+- Effetti dal vivo più precisi anche su chi è lontano dalla macchina.
+- Accelerazione grafica automatica, anche con le schede vecchie. Nella scheda "Fotocamera" si vede se è in uso e si può spegnere.
+
 ### 1.16.0 · 24 dicembre 2026
 - Natale con la cornice fotografica: velluto rosso, abete e lanterne su schermate e stampe. La ghirlanda disegnata resta fra le decorazioni.
 - Luce sistemata da sola: le foto scure si schiariscono e il giallo delle lampade si toglie. Le foto già giuste non cambiano. Si spegne nella scheda "Fotocamera".
