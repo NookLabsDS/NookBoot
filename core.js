@@ -14,13 +14,14 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 protocol.registerSchemesAsPrivileged([{ scheme: 'booth', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 
+const FILTERS = ['cagnolino', 'gattino', 'coniglietto', 'rennina', 'santa', 'occhioni', 'boccona', 'nasone', 'faccione', 'alieno', 'scambio', 'liscia', 'trucco']; // filtri stile Snapchat
 const DEFAULTS = {
   eventName: 'Buon Natale', eventSub: 'Natale 2026', titleOn: true, subOn: true, date: true,
   modes: { photo: true, gif: true, boomerang: true, video: true },
   source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
   countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 60, sounds: true, volume: 80, voice: true, voiceName: 'sara', cheeseText: 'Sorridi! Cheese!', cheeseAt: 3, startText: 'Guardate l\'obiettivo!', readyText: 'Che bella foto!', countSound: 'bip', shotSound: 'otturatore', readyMusic: 'jingle', filters: true, gallery: true, pin: '1234', osk: true,
   attract: true, attractAfter: 60, attractSecs: 6, attractPhotos: true, attractText: 'Tocca per iniziare', bgMusic: 'carillon', bgVol: 50, bgOwn: [], // schermo d'attesa
-  fx: true, fxGuest: true, fxFixed: [], fxList: ['babbo', 'elfo', 'renna', 'albero', 'aureola', 'corona', 'sole', 'tondi', 'neve', 'alberiocchi', 'stelleocchi', 'nasorosso', 'carota', 'barbababbo', 'folti', 'manubrio', 'sciarpa', 'stelline'], // effetti sul viso
+  fx: true, fxGuest: true, fxFixed: [], fxList: [...FILTERS, 'babbo', 'elfo', 'renna', 'albero', 'aureola', 'corona', 'sole', 'tondi', 'neve', 'alberiocchi', 'stelleocchi', 'nasorosso', 'carota', 'barbababbo', 'folti', 'manubrio', 'sciarpa', 'stelline'], // effetti sul viso
   custom: [], xmas: true, occasions: [], occasion: '',
   layouts: ['strisce', 'singola', 'griglia'],
   theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', deco: '#2f7a4f', titleColor: '', subColor: '', font: 'Pacifico', titleSize: 100, decor: 'ghirlanda', border: 6, round: false,
@@ -60,6 +61,10 @@ function loadCfg() {
     if (c.theme && c.theme !== 'natale') cfg.border = 0;
   }
   if (cfg.look < 2) { cfg.look = 2; cfg.printOn = true; } // dalla 1.5.2 la stampa torna, insieme al QR
+  if (cfg.look < 3) { // dalla 1.11.0 ci sono i filtri: si aggiungono a chi aveva già scelto gli effetti
+    cfg.look = 3; const add = (l) => (Array.isArray(l) ? [...FILTERS, ...l.filter((k) => !FILTERS.includes(k))] : l);
+    cfg.fxList = add(cfg.fxList); cfg.occasions = (cfg.occasions || []).map((o) => (o.look?.fxList ? { ...o, look: { ...o.look, fxList: add(o.look.fxList) } } : o));
+  }
   if (!c.printV) cfg.paper = '10x15'; // dalla 1.2.3 la carta giusta si trova da sola
 }
 

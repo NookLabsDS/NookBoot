@@ -71,13 +71,14 @@ let fxNow = [], fxHold = 0; // effetti addosso adesso
     await sleep(Math.max(20, (performance.now() - t) * 0.6));
   }
 })();
-let fxPart = 'testa'; // parte del viso aperta nelle impostazioni
+let fxPart = 'viso'; // parte del viso aperta nelle impostazioni
 const fxAllowed = () => Object.keys(EFFECTS).filter((k) => C.fxList.includes(k));
 const fxToggle = (list, id) => (list.includes(id) ? list.filter((k) => k !== id) : [...list.filter((k) => k !== '*' && EFFECTS[k].s !== EFFECTS[id].s), id]); // uno per parte del viso
 
 const chroma = new Chroma();
+const NONE = 'nessuno'; // sfondo verde acceso, ma la foto resta com'è
 let bdId = null, bdImg = null, frozen = false;
-async function setBackdrop(id) { bdId = id; bdImg = id ? await backdrop(id) : null; }
+async function setBackdrop(id) { bdId = id; bdImg = id && id !== NONE ? await backdrop(id) : null; }
 const dim = (s) => [s.videoWidth || s.width, s.videoHeight || s.height];
 // Applica lo sfondo a un'immagine e restituisce una tela 3:2
 function treat(src, w, target, bg = bdImg) {
@@ -89,7 +90,7 @@ function treat(src, w, target, bg = bdImg) {
     const [w0, h0] = dim(src), k = Math.max(c.width / w0, c.height / h0), W = w0 * k, H = h0 * k;
     let list = [];
     try { if (target) list = faces.faces; else if (src === live.src) { fxHold = performance.now(); list = faces.live(src, w0, h0); } else list = faces.still(src, w0, h0); } catch (e) { console.error(e); faces.stumble(); }
-    g.save(); g.translate((c.width - W) / 2, (c.height - H) / 2); drawEffects(g, list, W, H, fxNow, C.fxList); g.restore();
+    g.save(); g.translate((c.width - W) / 2, (c.height - H) / 2); try { drawEffects(g, list, W, H, fxNow, C.fxList, !target); } catch (e) { console.error(e); } g.restore();
   }
   return c;
 }
@@ -257,7 +258,7 @@ function home() {
 async function choose(title, items, id) {
   return new Promise((res, rej) => {
     show('solid', el('h2', { textContent: title }),
-      el('div', { className: 'cards' + (items.length > 8 ? ' lots' : items.length > 3 ? ' many' : '') }, ...items.map((it) => el('button', { onclick: () => res(it.id) }, it.pic, it.label))),
+      el('div', { className: 'cards' + (items.length > 18 ? ' lots more' : items.length > 8 ? ' lots' : items.length > 3 ? ' many' : '') }, ...items.map((it) => el('button', { onclick: () => res(it.id) }, it.pic, it.label))),
       btn('Annulla', home, 'link'));
     keyStart = () => res(items[0].id);
     backHome(45);
@@ -284,7 +285,7 @@ async function pickEffects(id) {
     };
     const fill = () => {
       strip.replaceChildren(...['', ...fxAllowed().filter((k) => EFFECTS[k].s === part)].map((k) => {
-        const b = el('button', { ariaLabel: k ? EFFECTS[k].n : 'Niente', onclick: () => { fxNow = k ? fxToggle(fxNow, k) : fxNow.filter((x) => x !== '*' && EFFECTS[x].s !== part); list.hidden = true; mark(); } }, ...(k ? [effectIcon(k)] : [el('b', { textContent: '✕' }), el('span', { textContent: 'Niente' })]));
+        const b = el('button', { ariaLabel: k ? EFFECTS[k].n : 'Niente', onclick: () => { fxNow = k ? fxToggle(fxNow, k) : fxNow.filter((x) => x !== '*' && EFFECTS[x].s !== part); list.hidden = true; mark(); } }, ...(k ? [effectIcon(k), ...(part === 'viso' ? [el('span', { textContent: EFFECTS[k].n })] : [])] : [el('b', { textContent: '✕' }), el('span', { textContent: 'Niente' })]));
         b.dataset.k = k; return b;
       })); strip.scrollLeft = 0; mark();
     };
@@ -304,9 +305,9 @@ async function begin(mode) {
       for (const l of C.layouts) items.push({ id: l, label: layoutsOf(C)[l].label, pic: thumb((await compose(l, [], C))[C.printOn ? 'print' : 'share'], 420) });
       check(id); layout = await choose('Scegli il formato', items, id); check(id);
     }
-    if (C.chroma && !C.bdGuest) { await setBackdrop(C.bdFixed); if (!bdImg) await setBackdrop('bosco'); check(id); }
+    if (C.chroma && !C.bdGuest) { await setBackdrop(C.bdFixed); if (!bdImg && C.bdFixed !== NONE) await setBackdrop('bosco'); check(id); }
     else if (C.chroma) {
-      const items = [];
+      const items = C.bdOff.includes(NONE) ? [] : [{ id: NONE, label: 'Nessuno sfondo', pic: nonePic(420) }];
       for (const b of backdrops(C).filter((x) => !C.bdOff.includes(x.id))) { const pic = await bdPic(b.id, 420); if (pic) items.push({ id: b.id, label: b.label, pic }); }
       check(id); await setBackdrop(items.length > 1 ? await choose('Dove vuoi essere?', items, id) : items[0]?.id || 'bosco'); check(id);
     }
@@ -727,12 +728,18 @@ async function drawSheet() {
   $('#sheet').replaceChildren(C.printOn ? o.print : o.share);
 }
 // Miniatura di uno sfondo: quelli della raccolta hanno già la loro, senza aprire l'immagine grande
+// Per "Nessuno sfondo" si vede quello che inquadra adesso la macchina
+function nonePic(w) {
+  const c = canvas(w, (w * 2) / 3), g = c.getContext('2d'); g.fillStyle = '#2a3550'; g.fillRect(0, 0, c.width, c.height);
+  if (live.src && dim(live.src)[0]) cover(g, live.src, { x: 0, y: 0, w: c.width, h: c.height });
+  return c;
+}
 async function bdPic(id, w) {
   if (id.startsWith('f:stock:')) return el('img', { src: stockUrl(id.slice(2), 3, 2, true), alt: '' });
   const im = await backdrop(id).catch(() => null);
   return im && thumb(im, w);
 }
-const chosen = async () => (await backdrop(C.bdFixed).catch(() => null)) || backdrop('bosco'); // l'immagine può essere stata tolta
+const chosen = async () => C.bdFixed === NONE ? null : (await backdrop(C.bdFixed).catch(() => null)) || backdrop('bosco'); // l'immagine può essere stata tolta
 const previewBackdrop = async () => { bdId = null; bdImg = C.chroma && tab === 'verde' ? await chosen() : null; };
 
 const themePics = {}, thumbShot = canvas(600, 400);
@@ -892,7 +899,7 @@ const TABS = {
   }],
   verde: ['Sfondo verde', async () => {
     const box = el('div', { className: 'row' });
-    for (const b of backdrops(C)) { const pic = await bdPic(b.id, 240); if (!pic) continue; const off = C.bdOff.includes(b.id); box.append(el('div', { className: 'model' + (off ? ' off' : '') },
+    for (const b of [{ id: NONE, label: 'Nessuno sfondo' }, ...backdrops(C)]) { const pic = b.id === NONE ? nonePic(240) : await bdPic(b.id, 240); if (!pic) continue; const off = C.bdOff.includes(b.id); box.append(el('div', { className: 'model' + (off ? ' off' : '') },
       el('button', { className: 'pick' + (C.bdFixed === b.id ? ' on' : ''), onclick: () => { set('chroma', true); set('bdFixed', b.id, { redraw: true }); } }, pic, b.label),
       b.own ? btn('Togli', () => set('backdrops', C.backdrops.filter((f) => 'f:' + f !== b.id), { redraw: true }), 'btn')
         : btn(off ? 'Mostra' : 'Nascondi', () => set('bdOff', off ? C.bdOff.filter((x) => x !== b.id) : [...C.bdOff, b.id], { redraw: true }), 'btn'))); }
@@ -1235,6 +1242,7 @@ function oskDraw() {
   }))));
 }
 osk.addEventListener('mousedown', (e) => e.preventDefault()); // il campo resta attivo mentre si scrive
+$('#tabs').addEventListener('mousedown', (e) => { if (oskIn) e.preventDefault(); }); // il menu non si sposta sotto il dito: la tastiera si chiude dopo il tocco
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => clearInterval(oskRep));
 document.addEventListener('focusin', (e) => { if (C.osk && !inGuest && typable(e.target)) oskOpen(e.target); });
 document.addEventListener('focusout', (e) => { if (e.target === oskIn) oskClose(); });
@@ -1245,7 +1253,7 @@ let tab = 'evento', tabRun = 0;
 async function openTab(t) {
   commit();
   const same = t === tab, top = $('#panel').scrollTop, n = ++tabRun; tab = t;
-  $('#tabs').replaceChildren(...Object.entries(TABS).map(([k, [l]]) => btn(l, () => openTab(k), k === t ? 'on' : '')));
+  $('#tabs').replaceChildren(...Object.entries(TABS).map(([k, [l]]) => btn(l, () => { oskIn?.blur(); openTab(k); }, k === t ? 'on' : '')));
   await flush();
   if (!same) fxNow = [];
   const kids = await TABS[t][1]();

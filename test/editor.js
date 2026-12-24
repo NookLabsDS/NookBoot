@@ -1,4 +1,5 @@
 const {_electron}=require('playwright');const fs=require('fs');const {spawn}=require('child_process');const T=process.env.T,D=T+'/d7';fs.rmSync(D,{recursive:true,force:true});
+fs.mkdirSync(D,{recursive:true});fs.writeFileSync(D+'/impostazioni.json',JSON.stringify({look:3,fx:false}));
 (async()=>{let d;const app=await _electron.launch({executablePath:T+'/u/build/NookBooth-linux-x64/NookBooth',args:['--no-sandbox'],env:{...process.env,NOOKBOOTH_DIR:D,NOOKBOOTH_TEST:'1',NOOKBOOTH_USERDATA:T+'/ud2',NOOKBOOTH_UPDATE_URL:'http://127.0.0.1:5999'}});
 const w=await app.firstWindow();w.on('pageerror',e=>console.log('ERR',e.message));await w.waitForSelector('#camStatus.ok');const S=n=>w.screenshot({path:`${T}/shots/${n}.png`});
 for(const f of ['Conto alla rovescia','Tra uno scatto']){await w.locator('.f',{hasText:f}).locator('input').fill('1');await w.keyboard.press('Tab')}
