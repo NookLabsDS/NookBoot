@@ -1,0 +1,15 @@
+// Saluto a chi si avvicina. La webcam finta è una tela: stanza vuota finché la prova non ci mette un fotogramma di $T/viso.y4m (volti veri, non nel progetto).
+const {_electron}=require('playwright');const fs=require('fs');const {execFileSync}=require('child_process');const T=process.env.T,D=T+'/d21';fs.rmSync(D,{recursive:true,force:true});fs.mkdirSync(D,{recursive:true});fs.mkdirSync(T+'/l',{recursive:true});
+const F='data:image/jpeg;base64,'+execFileSync('ffmpeg',['-v','error','-i',T+'/viso.y4m','-frames:v','1','-f','mjpeg','-q:v','3','-']).toString('base64');
+fs.writeFileSync(D+'/impostazioni.json',JSON.stringify({look:2,source:'webcam',sharePort:8151,countdown:1,pin:'',layouts:['singola'],attractAfter:3}));
+(async()=>{const app=await _electron.launch({executablePath:T+'/u/build/NookBooth-linux-x64/NookBooth',args:['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],env:{...process.env,NOOKBOOTH_DIR:D,NOOKBOOTH_TEST:'1',NOOKBOOTH_USERDATA:T+'/ud21',NOOKBOOTH_UPDATE_URL:'http://127.0.0.1:5998'}});
+let bad=0;const ok=(n,v)=>{console.log(v?'ok':'NO',n);if(!v)bad++};
+const w=await app.firstWindow();w.setDefaultTimeout(15000);w.on('pageerror',e=>{bad++;console.log('ERR',e.message)});
+await app.context().addInitScript((F)=>{const c=document.createElement('canvas');c.width=1056;c.height=704;const g=c.getContext('2d'),i=new Image();i.src=F;window.arriva=false;setInterval(()=>{g.fillStyle='#777';g.fillRect(0,0,1056,704);if(window.arriva)g.drawImage(i,0,0,1056,704)},80);navigator.mediaDevices.getUserMedia=async()=>c.captureStream(12)},F);
+await w.reload();await w.waitForSelector('#camStatus.ok');const wait=n=>w.waitForTimeout(n||700);const P=n=>w.screenshot({path:`${T}/l/${n}.png`});
+await w.evaluate(()=>{const A=window.Audio;window.voci=[];window.Audio=function(...a){if(/voci\//.test(a[0]))voci.push(a[0]);return new A(...a)}});const voci=()=>w.evaluate(()=>window.voci);
+await w.click('#start');await w.waitForSelector('#guest.attesa',{timeout:12000});ok('stanza vuota: nessun saluto',(await voci()).length===0);
+await wait(1500);ok('lo schermo vuoto resta in attesa',await w.locator('#guest.attesa').count()===1);await w.evaluate(()=>{arriva=true});await w.waitForSelector('#guest.home',{timeout:12000});await wait(400);const v=await voci();ok('un viso sveglia lo schermo e parte il saluto',v.length===1&&/(sara|nicola)-(ciao|vederti|benvenuti)/.test(v[0]));console.log(v);await wait(2000);await P('sal1');
+await wait(8000);ok('non lo ripete a chi resta',(await voci()).length===1);
+await w.waitForSelector('#guest.home, #guest.attesa');if(await w.locator('#guest.attesa').count())await w.mouse.click(700,300);await wait(500);await w.click('#screen button:text-is("Foto")');await w.waitForSelector('.fxs');ok('nella foto si parte senza effetti',await w.locator('.fxs .on').count()<=1);await P('sal2');
+console.log(bad?'FAIL '+bad:'TUTTO OK');process.exit(bad?1:0)})().catch(e=>{console.log('FAIL',e.message.slice(0,500));process.exit(1)})

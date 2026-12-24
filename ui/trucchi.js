@@ -5,7 +5,7 @@ const TAU = Math.PI * 2;
 const LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
 const MOUTH = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191];
 const EYES = [[33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246], [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466]];
-export const PAINTS = ['tigre', 'leopardo', 'farfalla', 'teschio', 'clown', 'tricolore', 'zebra', 'panda', 'ragnatela', 'brina', 'glitter', 'zuccoso', 'cuciture', 'mimo', 'lentiggini', 'rughe', 'ciglia'];
+export const PAINTS = ['tigre', 'leopardo', 'farfalla', 'teschio', 'clown', 'tricolore', 'zebra', 'panda', 'ragnatela', 'brina', 'glitter', 'zuccoso', 'cuciture', 'mimo', 'lentiggini', 'cerbiatto', 'sirena', 'dorato', 'marmo', 'robot', 'cranio', 'galassia', 'micetta', 'maschera', 'innamorata', 'rughe', 'ciglia'];
 const sheets = {};
 export const sheetPic = (k) => (sheets[k] ||= Object.assign(new Image(), { src: new URL(`trucchi/${k}.webp`, import.meta.url).href }));
 
@@ -31,7 +31,7 @@ const at = (pts, a, b) => [(pts[a].x + pts[b].x) / 2, (pts[a].y + pts[b].y) / 2]
 const path = (g, pts, ids) => { ids.forEach((k, i) => g[i ? 'lineTo' : 'moveTo'](pts[k].x, pts[k].y)); g.closePath(); };
 
 // La faccia su un oggetto: si ritagliano occhi e bocca e si rimettono, più grandi, sull'oggetto. where: [occhi x, occhi y, bocca y, ingrandimento]
-export const OBJECTS = { arancia: [0.42, 0.12, -0.55, 1.55], patata: [0.36, 0.12, -0.52, 1.4], biscotto: [0.38, 0.14, -0.5, 1.4], pallina: [0.42, 0.08, -0.55, 1.5], toast: [0.4, 0.08, -0.55, 1.5], girasole: [0.29, -0.06, -0.48, 1.12], avocado: [0.27, 0.16, -0.3, 1.1], luna: [0.42, 0.12, -0.55, 1.55] };
+export const OBJECTS = { arancia: [0.42, 0.12, -0.55, 1.55], patata: [0.36, 0.12, -0.52, 1.4], biscotto: [0.38, 0.14, -0.5, 1.4], pallina: [0.42, 0.08, -0.55, 1.5], toast: [0.4, 0.08, -0.55, 1.5], girasole: [0.29, -0.06, -0.48, 1.12], avocado: [0.27, 0.16, -0.3, 1.1], panettone: [0.4, 0.1, -0.62, 1.4], ciambella: [0.46, 0.24, -0.87, 1.15], pizza: [0.36, 0.1, -0.56, 1.3], anguria: [0.38, 0.1, -0.56, 1.4], uovo: [0.25, 0.0, -0.43, 1.0], fragola: [0.4, 0.14, -0.5, 1.35], limone: [0.36, 0.12, -0.52, 1.35], formaggio: [0.4, 0.1, -0.56, 1.45], zuccona: [0.42, 0.06, -0.55, 1.45], cactus: [0.3, 0.12, -0.45, 1.15], pallone: [0.42, 0.12, -0.55, 1.5], basket: [0.42, 0.12, -0.55, 1.5], luna: [0.42, 0.12, -0.55, 1.55] };
 export function onObject(T, g, pts, m, k, pic, box) {
   const im = pic(k); if (!im.naturalWidth) return; const [ex, ey, my, z] = OBJECTS[k], w = m.w, cut = (ids, grow, soft) => {
     const xs = ids.map((i) => pts[i].x), ys = ids.map((i) => pts[i].y), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, side = w * 0.75, c = T.crop(g, cx, cy, side, 900), n = c.width, q = c.getContext('2d'), h = document.createElement('canvas'); h.width = h.height = n;
@@ -106,4 +106,16 @@ export function lasers(g, pts, m, W, H) {
 export function heartEyes(g, pts, m, im) {
   if (!im.naturalWidth) return; const t = performance.now() / 1000, w = m.w, p = 0.36 + 0.035 * Math.max(0, Math.sin(t * 7)) ** 3;
   for (const [a, b, s] of [[33, 133, -1], [263, 362, 1]]) { const [x, y] = at(pts, a, b); g.save(); g.translate(x, y); g.rotate(m.a + s * 0.06); g.shadowColor = 'rgba(50,0,10,.55)'; g.shadowBlur = w * 0.05; g.shadowOffsetY = w * 0.03; g.drawImage(im, -w * p / 2, -w * p / 2, w * p, w * p); g.restore(); }
+}
+
+// ---------- quattro occhi e faccia capovolta ----------
+function patch(T, g, cx, cy, side, rx, ry, soft) {
+  const c = T.crop(g, cx, cy, side, 900), n = c.width, q = c.getContext('2d'), h = document.createElement('canvas'); h.width = h.height = n; const d = h.getContext('2d'); d.filter = `blur(${n * soft}px)`; d.beginPath(); d.ellipse(n / 2, n / 2, n * rx, n * ry, 0, 0, TAU); d.fill(); q.globalCompositeOperation = 'destination-in'; q.drawImage(h, 0, 0); return c;
+}
+export function fourEyes(T, g, pts, m) {
+  const w = m.w, up = [Math.sin(m.a), -Math.cos(m.a)], P = [[33, 133], [263, 362]].map(([a, b]) => { const [x, y] = at(pts, a, b); return [patch(T, g, x, y, w * 0.6, 0.27, 0.10, 0.035), x, y]; });
+  for (const [c, x, y] of P) g.drawImage(c, x + up[0] * w * 0.29 - w * 0.3, y + up[1] * w * 0.29 - w * 0.3, w * 0.6, w * 0.6);
+}
+export function upsideDown(T, g, pts, m) {
+  const w = m.w, a = pts[10], b = pts[152], cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2 + w * 0.02, c = patch(T, g, cx, cy, w * 1.5, 0.27, 0.36, 0.05); g.save(); g.translate(cx, cy); g.rotate(Math.PI); g.drawImage(c, -w * 0.75, -w * 0.75, w * 1.5, w * 1.5); g.restore();
 }

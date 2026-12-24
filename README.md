@@ -13,8 +13,8 @@ Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, ef
 ## Cosa sa fare
 
 - **Scatti:** foto singole e a più pose, GIF, boomerang, video con audio, scansione con la riga che scende.
-- **Effetti:** oltre 160, che seguono il viso dal vivo. Tutto gira sul PC, nessuna foto viene mandata fuori per gli effetti.
-- **Sfondo verde:** il telo si riconosce da solo, gli sfondi si scelgono con un tocco.
+- **Effetti:** oltre 270: seguono il viso, cambiano vestiti e capelli. Tutto gira sul PC, nessuna foto viene mandata fuori per gli effetti.
+- **Sfondo verde:** si usa con il telo o senza, gli sfondi si scelgono con un tocco.
 - **Grafiche:** cornici, sfondi, scritte, colori e logo si cambiano modello per modello.
 - **Occasioni:** Natale, compleanni, matrimoni e altre, ognuna con il suo aspetto e la sua cartella.
 - **Consegna:** QR per il telefono e stampa.
@@ -22,6 +22,16 @@ Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, ef
 ## Storia degli aggiornamenti
 
 La più recente è in alto.
+
+### 1.14.0 · 24 dicembre 2026
+- Vestiti: 30 da provare, fra cui Babbo Natale, smoking, maglione natalizio, supereroe e paillettes. Il programma riconosce i vestiti veri e cambia solo quelli, con pieghe e ombre della foto.
+- Capelli colorati, 12 tinte.
+- Sfondi anche senza telo verde: le persone si ritagliano da sole. Si sceglie nella scheda "Sfondo verde".
+- 67 altri effetti: panettone, pizza, ciambella e altri oggetti con la faccia, parrucche, tiara, elmo romano, faraone, cilindro 2027, trucchi da cerbiatto, sirena e robot.
+- Stili nuovi per tutta la foto: vetrata, banconota, raggi X, ologramma, mosaico, giornale e altri.
+- Fuochi d'artificio, bolle di sapone, lucciole, palloncini e foglie.
+- Saluto a chi si avvicina: lo schermo si sveglia, dice ciao a voce e mostra la persona con un effetto addosso. Si regola nella scheda "Attesa".
+- "A sorpresa" cambia anche vestito e capelli a ogni tocco.
 
 ### 1.13.0 · 24 dicembre 2026
 - 84 effetti nuovi, più di 160 in tutto.

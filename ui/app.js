@@ -1,9 +1,11 @@
 import { STOCK, stockUrl, stockItem, formOf } from './stock.js';
-import { PHRASES, COUNT, SHOT, MUSIC, tickSound, shotSound, music, VOICES, italians, recorded, phrase, say, hush, BACK, backUrl, backStart, backStop, backOn } from './sounds.js';
+import { HELLO, PHRASES, COUNT, SHOT, MUSIC, tickSound, shotSound, music, VOICES, italians, recorded, phrase, say, hush, BACK, backUrl, backStart, backStop, backOn } from './sounds.js';
 import { makeFilm, pickBest, filmSeconds } from './film.js';
 import { arrange, holes, THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS, canvas, image, assetUrl, cover, compose, toPortrait, jpg, frame, scene, family, fonts, backdrops, backdrop, Chroma } from './render.js';
 import { LOOK, READYMADE, snapshot } from './occasioni.js';
 import { EFFECTS, SLOTS, TOPICS, byTopic, drawEffects, effectIcon, Faces } from './effetti.js';
+import { loadBody, bodyReady, cutout } from './vestiti.js';
+import { tools } from './filtri.js';
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -82,15 +84,15 @@ async function setBackdrop(id) { bdId = id; bdImg = id && id !== NONE ? await ba
 const dim = (s) => [s.videoWidth || s.width, s.videoHeight || s.height];
 // Applica lo sfondo a un'immagine e restituisce una tela 3:2
 function treat(src, w, target, bg = bdImg) {
-  const c = target || canvas(w, (w * 2) / 3);
+  const c = target || canvas(w, (w * 2) / 3), fine = target ? 0 : c.width > 1200 ? 2 : 1; // 0 dal vivo, 1 fotogramma di GIF e boomerang, 2 foto
   const g = c.getContext('2d');
   const b = { x: 0, y: 0, w: c.width, h: c.height };
-  if (C.chroma && bg) { cover(g, bg, b); cover(g, chroma.key(src, C, !target), b); } else cover(g, src, b);
+  if (C.chroma && bg) { cover(g, bg, b); cover(g, C.keyMode === 'persona' && bodyReady() && src !== sample ? cutout(tools(), src, fine, source === 'dslr' ? live.stamp : undefined) : chroma.key(src, C, !target), b); } else cover(g, src, b);
   if (fxNow.length && faces.net && src !== sample) {
     const [w0, h0] = dim(src), k = Math.max(c.width / w0, c.height / h0), W = w0 * k, H = h0 * k;
     let list = [];
     try { if (target) list = faces.faces; else if (src === live.src) { fxHold = performance.now(); list = faces.live(src, w0, h0); } else list = faces.still(src, w0, h0); } catch (e) { console.error(e); faces.stumble(); }
-    g.save(); g.translate((c.width - W) / 2, (c.height - H) / 2); try { drawEffects(g, list, W, H, fxNow, C.fxList, !target); } catch (e) { console.error(e); } g.restore();
+    g.save(); g.translate((c.width - W) / 2, (c.height - H) / 2); try { drawEffects(g, list, W, H, fxNow, C.fxList, fine); } catch (e) { console.error(e); } g.restore();
   }
   return c;
 }
@@ -247,6 +249,22 @@ async function attract() {
   next(); slideT = setInterval(next, C.attractSecs * 1000);
 }
 
+// ---------- saluto: quando qualcuno si avvicina la schermata si sveglia, parla e lo mostra con un effetto addosso ----------
+(async () => {
+  let near = 0, seen = -1e9, ours = false; const AWAY = 15000;
+  for (;;) {
+    await sleep(600);
+    const there = inGuest && C.hello && live.src && !frozen && source !== 'demo' && (guest.classList.contains('home') || guest.classList.contains('attesa')); if (!there) { near = 0; ours = false; if (inGuest) seen = performance.now(); continue; }
+    try {
+      await faces.load(); const [w, h] = dim(live.src); if (!w) continue;
+      const big = faces.live(live.src, w, h).some((f) => { const x = f.points.map((p) => p.x); return Math.max(...x) - Math.min(...x) > 0.075; }), now = performance.now();
+      near = big ? near + 1 : 0;
+      if (near === 2 && now - seen > AWAY && inGuest) { if (guest.classList.contains('attesa')) home(); if (C.fx && C.helloFx) { fxNow = ['*']; ours = true; } say(C, C.helloText || HELLO[Math.floor(Math.random() * HELLO.length)]); }
+      if (near > 1) seen = now; else if (ours && now - seen > AWAY && guest.classList.contains('home')) { fxNow = []; ours = false; }
+    } catch (e) { console.warn(e); faces.stumble(); await sleep(5000); }
+  }
+})();
+
 function home() {
   run++; frozen = false; count.hidden = true; hush(); setBackdrop(null); fxNow = [];
   const ms = Object.keys(MODES).filter((m) => C.modes[m]);
@@ -277,7 +295,7 @@ async function pickEffects(id) {
     const parts = Object.keys(SLOTS).filter((p) => fxAllowed().some((k) => EFFECTS[k].s === p)), strip = el('div', { className: 'fxs' }), list = el('div', { className: 'fxmenu', hidden: true });
     let part = parts[0];
     const worn = (p) => fxNow.find((k) => k !== '*' && EFFECTS[k].s === p);
-    const open = btn('', () => { list.hidden = !list.hidden; backHome(60); }, 'fxopen'), wild = btn('A sorpresa', () => { fxNow = fxNow.includes('*') ? [] : ['*']; mark(); }), none = btn('Togli tutto', () => { fxNow = []; mark(); });
+    const open = btn('', () => { list.hidden = !list.hidden; backHome(60); }, 'fxopen'), wild = btn('A sorpresa', () => { const one = (s) => { const l = fxAllowed().filter((k) => EFFECTS[k].s === s); return l[Math.floor(Math.random() * l.length)]; }; fxNow = ['*', one('vestito'), one('capelli')].filter(Boolean); mark(); }) /* ogni tocco cambia tutto */, none = btn('Togli tutto', () => { fxNow = []; mark(); });
     const mark = () => { // etichetta, menù e disegni dicono sempre che cosa si ha addosso
       open.textContent = SLOTS[part] + ' ▾'; wild.classList.toggle('on', fxNow.includes('*')); none.disabled = !fxNow.length; backHome(60);
       list.replaceChildren(...parts.map((p) => el('button', { className: p === part ? 'on' : '', onclick: () => { part = p; list.hidden = true; fill(); } }, el('span', { textContent: SLOTS[p] }), worn(p) ? effectIcon(worn(p), 90) : null)));
@@ -285,7 +303,7 @@ async function pickEffects(id) {
     };
     const fill = () => {
       strip.replaceChildren(...['', ...fxAllowed().filter((k) => EFFECTS[k].s === part)].map((k) => {
-        const b = el('button', { ariaLabel: k ? EFFECTS[k].n : 'Niente', onclick: () => { fxNow = k ? fxToggle(fxNow, k) : fxNow.filter((x) => x !== '*' && EFFECTS[x].s !== part); list.hidden = true; mark(); if (k && fxNow.includes(k) && EFFECTS[k].h) toast(EFFECTS[k].h, 2500); } }, ...(k ? [effectIcon(k), ...(['viso', 'tipo', 'trucco', 'oggetto', 'stile', 'aria'].includes(part) ? [el('span', { textContent: EFFECTS[k].n })] : [])] : [el('b', { textContent: '✕' }), el('span', { textContent: 'Niente' })]));
+        const b = el('button', { ariaLabel: k ? EFFECTS[k].n : 'Niente', onclick: () => { fxNow = k ? fxToggle(fxNow, k) : fxNow.filter((x) => x !== '*' && EFFECTS[x].s !== part); list.hidden = true; mark(); if (k && fxNow.includes(k) && EFFECTS[k].h) toast(EFFECTS[k].h, 2500); } }, ...(k ? [effectIcon(k), ...(['viso', 'tipo', 'vestito', 'capelli', 'trucco', 'oggetto', 'stile', 'aria'].includes(part) ? [el('span', { textContent: EFFECTS[k].n })] : [])] : [el('b', { textContent: '✕' }), el('span', { textContent: 'Niente' })]));
         b.dataset.k = k; return b;
       })); strip.scrollLeft = 0; mark();
     };
@@ -625,7 +643,8 @@ async function enter() {
   await setBackdrop(null);
   peekStop(); backStop(); filmStop = true; applyTheme(); inGuest = true; $('#operator').hidden = true; guest.hidden = false;
   await api.kiosk(true); home();
-  if (C.fx) faces.load().catch((e) => console.error(e));
+  if (C.fx) faces.load().then(() => (C.fxGuest ? fxAllowed() : C.fxFixed).some((k) => EFFECTS[k]?.v || EFFECTS[k]?.c) && loadBody()).catch((e) => console.error(e));
+  if (C.chroma && C.keyMode === 'persona') loadBody().catch((e) => { console.error(e); toast('Lo sfondo senza telo non parte su questo PC: uso il telo verde'); });
 }
 async function leave() {
   guard();
@@ -933,16 +952,17 @@ const TABS = {
         mini.style.cursor = ''; bdImg = old; set('keyAuto', false); set('keyColor', '#' + m.map((x) => x.toString(16).padStart(2, '0')).join(''), { redraw: true });
       }, { once: true });
     }, 'btn');
-    return [...head('Sfondo verde', 'Serve un telo verde o blu, teso e illuminato in modo uniforme. L\'anteprima a destra mostra il risultato.'),
+    return [...head('Sfondo verde', C.keyMode === 'persona' ? 'Le persone vengono ritagliate da sole e messe davanti allo sfondo scelto. L\'anteprima a destra mostra il risultato.' : 'Serve un telo verde o blu, teso e illuminato in modo uniforme. L\'anteprima a destra mostra il risultato.'),
       row('Attivo', tick2('chroma', previewBackdrop)),
-      row('Trova il telo da solo', el('input', { type: 'checkbox', checked: C.keyAuto, onchange: (e) => set('keyAuto', e.target.checked, { redraw: true }) }), 'Misura il colore del telo in ogni foto. Il telo deve arrivare ai lati e in alto nell\'inquadratura.'),
-      ...(C.keyAuto ? [] : [row('Colore del telo', el('div', { className: 'row' }, color('keyColor'), pickKey))]),
-      row('Tolleranza', range('keyTol', 5, 90), 'Alzala se resta del verde, abbassala se spariscono pezzi di persona.'), row('Morbidezza bordi', range('keySoft', 1, 50)),
+      row('Come riconosce le persone', select('keyMode', [['telo', 'Con il telo verde o blu'], ['persona', 'Senza telo, riconosce le persone']], async () => { if (C.keyMode === 'persona') try { await loadBody(); } catch (e) { console.error(e); toast('Non parte su questo PC: resta il telo verde'); set('keyMode', 'telo'); } openTab(tab); }), C.keyMode === 'persona' ? 'Funziona con qualsiasi parete. Meglio se dietro non passa nessuno e la luce è buona. Dal vivo l\'immagine può andare un po\' più lenta, la foto finale è precisa.' : 'Più fluido e preciso dal vivo, ma serve il telo.'),
+      ...(C.keyMode === 'persona' ? [] : [row('Trova il telo da solo', el('input', { type: 'checkbox', checked: C.keyAuto, onchange: (e) => set('keyAuto', e.target.checked, { redraw: true }) }), 'Misura il colore del telo in ogni foto. Il telo deve arrivare ai lati e in alto nell\'inquadratura.'),
+        ...(C.keyAuto ? [] : [row('Colore del telo', el('div', { className: 'row' }, color('keyColor'), pickKey))]),
+      row('Tolleranza', range('keyTol', 5, 90), 'Alzala se resta del verde, abbassala se spariscono pezzi di persona.'), row('Morbidezza bordi', range('keySoft', 1, 50))]),
       row('Gli ospiti scelgono lo sfondo', tick2('bdGuest'), 'Senza spunta si usa sempre lo sfondo toccato qui sotto.'),
       row('Sfondi', el('div', {}, box, el('div', { className: 'row', style: 'margin-top:12px' }, btn('Aggiungi un\'immagine', async () => { const f = await api.pickImage(); if (!f) return; if (!C.backdrops.includes(f)) set('backdrops', [...C.backdrops, f]); set('chroma', true); set('bdFixed', 'f:' + f, { redraw: true }); }, 'btn'))), 'Tocca uno sfondo per vederlo nell\'anteprima a destra. Nascondi lo toglie dalla scelta degli ospiti.')];
   }],
   effetti: ['Effetti', async () => {
-    let bad = ''; try { await faces.load(); } catch (e) { console.error(e); bad = 'Il riconoscimento del viso non parte su questo PC: ' + (e.message || 'errore'); }
+    let bad = ''; try { await faces.load(); await loadBody(); } catch (e) { console.error(e); bad = 'Il riconoscimento del viso non parte su questo PC: ' + (e.message || 'errore'); }
     const parts = [...head('Effetti', bad || 'Occhiali, baffi, cappelli e altro seguono il viso di ogni persona. Il viso si riconosce qui sul PC, senza internet.'),
       row('Attivi', tick2('fx')),
       row('Gli ospiti scelgono', el('input', { type: 'checkbox', checked: C.fxGuest, onchange: (e) => set('fxGuest', e.target.checked, { redraw: true }) }), C.fxGuest ? 'Prima dello scatto si provano gli effetti con il bordo verde.' : 'Tutti hanno gli effetti con il bordo verde, uno per parte del viso.')];
@@ -975,6 +995,9 @@ const TABS = {
       row('Mostra le foto della serata', tick2('attractPhotos'), 'Senza spunta si vedono solo titolo e decorazioni. Una foto messa nel cestino non compare più.'),
       row('Ogni foto resta', num('attractSecs', 3, 30), 'In secondi.'),
       row('Invito', text('attractText')),
+      row('Saluta chi si avvicina', tick2('hello'), 'Quando un viso si avvicina lo schermo si sveglia e dice ciao. Se la persona resta lì non lo ripete.'),
+      row('Cosa dice', text('helloText'), 'Vuoto: una frase pronta a caso, con la voce registrata.'),
+      row('Mostra un effetto sul viso', tick2('helloFx'), 'Chi si avvicina si vede già con un cappello o gli occhiali.'),
       row('Musica di sottofondo', el('div', { className: 'row' }, pick, hear), 'Parte da sola con lo schermo d\'attesa e si abbassa fino a fermarsi appena qualcuno tocca. Vale per l\'occasione attiva.'),
       row('Volume della musica', el('input', { type: 'range', min: 5, max: 100, value: C.bgVol, oninput: (e) => set('bgVol', +e.target.value), onchange: () => { if (backOn()) { backStop(150); backStart(C); } } })),
       row('Le mie musiche', el('div', {}, ...C.bgOwn.map((n) => el('div', { className: 'row song' }, el('span', { textContent: n }), btn('Togli', () => set('bgOwn', C.bgOwn.filter((x) => x !== n), { redraw: true }), 'btn'))),

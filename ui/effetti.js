@@ -2,7 +2,8 @@
 // Gli oggetti sono immagini 3D in ui/effetti, fatte apposta per NookBooth (scripts/effetti). PICS dice dove vanno: centro e misura rispetto al punto fra gli occhi, in larghezze del viso.
 import { PICS } from './effetti-misure.js';
 import { reshape, swapFaces, WARPS, fall, FALLS, tools } from './filtri.js';
-import { paintFace, onObject, OBJECTS, PAINTS, sheetPic, cry, rainbow, flames, lasers, heartEyes } from './trucchi.js';
+import { paintFace, onObject, OBJECTS, PAINTS, sheetPic, fourEyes, upsideDown, cry, rainbow, flames, lasers, heartEyes } from './trucchi.js';
+import { dress, clothPic, CLOTHES, HAIR } from './vestiti.js';
 import { stylize, isStyle } from './stili.js';
 
 const TAU = Math.PI * 2;
@@ -52,6 +53,12 @@ export const EFFECTS = {
   arrabbiato: { n: 'Arrabbiato', s: 'viso', t: ['compleanno', 'festa'], i: '😡' },
   bebe: { n: 'Bebè', s: 'viso', t: ['compleanno', 'festa', 'battesimo'], i: '👶' },
   glamour: { n: 'Super glamour', s: 'viso', t: ['matrimonio', 'capodanno', 'amore'], i: '👑' },
+  occhiazzurri: { n: 'Occhi azzurri', s: 'viso', t: ['matrimonio', 'amore', 'festa'], i: '🔵' },
+  occhiverdi: { n: 'Occhi verdi', s: 'viso', t: ['matrimonio', 'amore', 'festa'], i: '🟢' },
+  occhiviola: { n: 'Occhi viola', s: 'viso', t: ['compleanno', 'festa'], i: '🟣' },
+  occhidoro: { n: 'Occhi d’oro', s: 'viso', t: ['capodanno', 'halloween', 'festa'], i: '🟡' },
+  quattrocchi: { n: 'Quattro occhi', s: 'viso', t: ['compleanno', 'festa', 'halloween'], i: '👀', m: 'quattro' },
+  sottosopra: { n: 'Faccia sottosopra', s: 'viso', t: ['compleanno', 'festa'], i: '🙃', m: 'sottosopra' },
   nonno: { n: 'Nonno', s: 'tipo', t: ['compleanno', 'festa'], p: ['tondi', 'folti'], g: true, f: ['rughe', 'ciglia'] },
   nonna: { n: 'Nonna', s: 'tipo', t: ['compleanno', 'festa'], p: ['tondi'], f: ['rughe', 'ciglia'], i: '👵' },
   orsetto: { n: 'Orsetto', s: 'tipo', t: ['compleanno', 'festa', 'battesimo'], p: ['orso', 'cane'] },
@@ -79,6 +86,59 @@ export const EFFECTS = {
   trcuciture: { n: 'Cuciture', s: 'trucco', t: ['halloween'], f: ['cuciture'] },
   trmimo: { n: 'Mimo', s: 'trucco', t: ['compleanno', 'festa'], f: ['mimo'] },
   trlentiggini: { n: 'Lentiggini', s: 'trucco', t: ['amore', 'battesimo', 'laurea'], f: ['lentiggini'] },
+  trcerbiatto: { n: 'Cerbiatto', s: 'trucco', t: ['compleanno', 'festa', 'natale'], f: ['cerbiatto'] },
+  trsirena: { n: 'Sirena', s: 'trucco', t: ['compleanno', 'festa'], f: ['sirena'] },
+  trdorato: { n: 'Statua d’oro', s: 'trucco', t: ['capodanno', 'festa'], f: ['dorato'] },
+  trmarmo: { n: 'Statua di marmo', s: 'trucco', t: ['festa', 'halloween'], f: ['marmo'] },
+  trrobot: { n: 'Robot', s: 'trucco', t: ['compleanno', 'festa'], f: ['robot'] },
+  trcranio: { n: 'Teschio', s: 'trucco', t: ['halloween'], f: ['cranio'] },
+  trgalassia: { n: 'Galassia', s: 'trucco', t: ['capodanno', 'festa'], f: ['galassia'] },
+  trmicetta: { n: 'Micetta', s: 'trucco', t: ['compleanno', 'festa'], f: ['micetta'] },
+  trmaschera: { n: 'Maschera da eroe', s: 'trucco', t: ['compleanno', 'festa'], f: ['maschera'] },
+  trinnamorata: { n: 'Cuori', s: 'trucco', t: ['amore', 'matrimonio', 'compleanno'], f: ['innamorata'] },
+  // ---------- vestiti e capelli (ui/vestiti.js) ----------
+  v_babbo: { n: 'Babbo Natale', s: 'vestito', t: ['natale'], v: 'babbo' },
+  v_elfo: { n: 'Elfo', s: 'vestito', t: ['natale'], v: 'elfo' },
+  v_renna: { n: 'Renna', s: 'vestito', t: ['natale'], v: 'renna' },
+  v_maglione: { n: 'Maglione natalizio', s: 'vestito', t: ['natale'], v: 'maglione' },
+  v_smoking: { n: 'Smoking', s: 'vestito', t: ['matrimonio', 'capodanno', 'laurea'], v: 'smoking' },
+  v_sposo: { n: 'Sposo', s: 'vestito', t: ['matrimonio'], v: 'sposo' },
+  v_pizzo: { n: 'Pizzo bianco', s: 'vestito', t: ['matrimonio', 'battesimo'], v: 'pizzo' },
+  v_principe: { n: 'Principe', s: 'vestito', t: ['compleanno', 'festa', 'matrimonio'], v: 'principe' },
+  v_oro: { n: 'Paillettes oro', s: 'vestito', t: ['capodanno', 'festa', 'compleanno'], v: 'oro' },
+  v_argento: { n: 'Paillettes argento', s: 'vestito', t: ['capodanno', 'festa'], v: 'argento' },
+  v_fucsia: { n: 'Paillettes fucsia', s: 'vestito', t: ['capodanno', 'festa', 'amore'], v: 'fucsia' },
+  v_marinaio: { n: 'Marinaio', s: 'vestito', t: ['compleanno', 'festa'], v: 'marinaio' },
+  v_pirata: { n: 'Pirata', s: 'vestito', t: ['compleanno', 'festa', 'halloween'], v: 'pirata' },
+  v_scheletro: { n: 'Scheletro', s: 'vestito', t: ['halloween'], v: 'scheletro' },
+  v_supereroe: { n: 'Supereroe', s: 'vestito', t: ['compleanno', 'festa'], v: 'supereroe' },
+  v_chef: { n: 'Chef', s: 'vestito', t: ['compleanno', 'festa'], v: 'chef' },
+  v_dottore: { n: 'Dottore', s: 'vestito', t: ['compleanno', 'festa', 'laurea'], v: 'dottore' },
+  v_azzurri: { n: 'Maglia azzurra', s: 'vestito', t: ['compleanno', 'festa'], v: 'azzurri' },
+  v_hawaii: { n: 'Camicia hawaiana', s: 'vestito', t: ['compleanno', 'festa'], v: 'hawaii' },
+  v_jeans: { n: 'Giacca di jeans', s: 'vestito', t: ['compleanno', 'festa'], v: 'jeans' },
+  v_pelle: { n: 'Giacca di pelle', s: 'vestito', t: ['compleanno', 'festa'], v: 'pelle' },
+  v_scozzese: { n: 'Camicia scozzese', s: 'vestito', t: ['compleanno', 'festa', 'natale'], v: 'scozzese' },
+  v_righe: { n: 'Carcerato', s: 'vestito', t: ['compleanno', 'festa', 'halloween'], v: 'righe' },
+  v_leopardo: { n: 'Leopardata', s: 'vestito', t: ['compleanno', 'festa'], v: 'leopardo' },
+  v_tigre: { n: 'Tigrata', s: 'vestito', t: ['compleanno', 'festa', 'halloween'], v: 'tigre' },
+  v_mucca: { n: 'Mucca', s: 'vestito', t: ['compleanno', 'festa'], v: 'mucca' },
+  v_mimetica: { n: 'Mimetica', s: 'vestito', t: ['compleanno', 'festa'], v: 'mimetica' },
+  v_arcobaleno: { n: 'Arcobaleno', s: 'vestito', t: ['compleanno', 'festa'], v: 'arcobaleno' },
+  v_galassia: { n: 'Galassia', s: 'vestito', t: ['compleanno', 'festa', 'capodanno'], v: 'galassia' },
+  v_neon: { n: 'Luci al neon', s: 'vestito', t: ['capodanno', 'festa'], v: 'neon' },
+  c_biondo: { n: 'Biondo', s: 'capelli', t: ['compleanno', 'festa'], c: 'biondo' },
+  c_platino: { n: 'Platino', s: 'capelli', t: ['compleanno', 'festa'], c: 'platino' },
+  c_rame: { n: 'Rame', s: 'capelli', t: ['compleanno', 'festa'], c: 'rame' },
+  c_rosso: { n: 'Rosso', s: 'capelli', t: ['compleanno', 'festa'], c: 'rosso' },
+  c_rosa: { n: 'Rosa', s: 'capelli', t: ['compleanno', 'festa'], c: 'rosa' },
+  c_viola: { n: 'Viola', s: 'capelli', t: ['compleanno', 'festa'], c: 'viola' },
+  c_blu: { n: 'Blu', s: 'capelli', t: ['compleanno', 'festa'], c: 'blu' },
+  c_turchese: { n: 'Turchese', s: 'capelli', t: ['compleanno', 'festa'], c: 'turchese' },
+  c_verde: { n: 'Verde', s: 'capelli', t: ['compleanno', 'festa'], c: 'verde' },
+  c_nero: { n: 'Nero', s: 'capelli', t: ['compleanno', 'festa'], c: 'nero' },
+  c_argento: { n: 'Argento', s: 'capelli', t: ['compleanno', 'festa'], c: 'argento' },
+  c_arcobaleno: { n: 'Arcobaleno', s: 'capelli', t: ['compleanno', 'festa'], c: 'arcobaleno' },
   // ---------- faccia su un oggetto ----------
   arancia: { n: 'Arancia', s: 'oggetto', t: ['compleanno', 'festa'] },
   patata: { n: 'Patata', s: 'oggetto', t: ['compleanno', 'festa'] },
@@ -88,6 +148,18 @@ export const EFFECTS = {
   girasole: { n: 'Girasole', s: 'oggetto', t: ['compleanno', 'festa', 'amore'] },
   avocado: { n: 'Avocado', s: 'oggetto', t: ['compleanno', 'festa'] },
   luna: { n: 'Luna', s: 'oggetto', t: ['halloween', 'capodanno', 'battesimo'] },
+  panettone: { n: 'Panettone', s: 'oggetto', t: ['natale'] },
+  ciambella: { n: 'Ciambella', s: 'oggetto', t: ['compleanno', 'festa'] },
+  pizza: { n: 'Pizza', s: 'oggetto', t: ['compleanno', 'festa'] },
+  anguria: { n: 'Anguria', s: 'oggetto', t: ['compleanno', 'festa'] },
+  uovo: { n: 'Uovo al tegamino', s: 'oggetto', t: ['compleanno', 'festa'] },
+  fragola: { n: 'Fragola', s: 'oggetto', t: ['compleanno', 'festa', 'amore'] },
+  limone: { n: 'Limone', s: 'oggetto', t: ['compleanno', 'festa'] },
+  formaggio: { n: 'Formaggio', s: 'oggetto', t: ['compleanno', 'festa'] },
+  zuccona: { n: 'Zucca', s: 'oggetto', t: ['halloween'] },
+  cactus: { n: 'Cactus', s: 'oggetto', t: ['compleanno', 'festa'] },
+  pallone: { n: 'Pallone da calcio', s: 'oggetto', t: ['compleanno', 'festa'] },
+  basket: { n: 'Palla da basket', s: 'oggetto', t: ['compleanno', 'festa'] },
   // ---------- stile di tutta la foto ----------
   fumetto: { n: 'Fumetto', s: 'stile', t: ['compleanno', 'festa'], i: '💬' },
   matita: { n: 'Matita', s: 'stile', t: ['compleanno', 'festa', 'laurea'], i: '✏️' },
@@ -111,12 +183,27 @@ export const EFFECTS = {
   scintille: { n: 'Scintille', s: 'stile', t: ['capodanno', 'natale', 'matrimonio'], i: '💫' },
   vortice: { n: 'Vortice', s: 'stile', t: ['compleanno', 'festa'], i: '🌀' },
   fantasma: { n: 'Fantasma', s: 'stile', t: ['halloween'], i: '👻' },
+  vetrata: { n: 'Vetrata', s: 'stile', t: ['natale', 'matrimonio', 'battesimo'], i: '🪟' },
+  banconota: { n: 'Banconota', s: 'stile', t: ['compleanno', 'festa'], i: '💶' },
+  raggix: { n: 'Raggi X', s: 'stile', t: ['halloween', 'festa'], i: '🩻' },
+  ologramma: { n: 'Ologramma', s: 'stile', t: ['festa', 'capodanno'], i: '🛸' },
+  mosaico: { n: 'Mosaico', s: 'stile', t: ['compleanno', 'festa'], i: '🧱' },
+  giornale: { n: 'Giornale', s: 'stile', t: ['compleanno', 'festa', 'laurea'], i: '📰' },
+  manifesto: { n: 'Manifesto', s: 'stile', t: ['compleanno', 'festa'], i: '🖼️' },
+  pioggia: { n: 'Pioggia sul vetro', s: 'stile', t: ['amore', 'festa'], i: '🌧️' },
+  sole70: { n: 'Anni 70', s: 'stile', t: ['compleanno', 'festa', 'matrimonio'], i: '🌅' },
+  ghiacciato: { n: 'Vetro ghiacciato', s: 'stile', t: ['natale', 'capodanno'], i: '🧊' },
   // ---------- atmosfera ----------
   nevicata: { n: 'Nevicata', s: 'aria', t: ['natale', 'capodanno'], i: '🌨️' },
   cuoricini: { n: 'Cuori', s: 'aria', t: ['amore', 'matrimonio', 'compleanno'], p: ['cuore'] },
   petali: { n: 'Petali di rosa', s: 'aria', t: ['amore', 'matrimonio', 'battesimo'], p: ['petalo'] },
   coriandoli: { n: 'Coriandoli', s: 'aria', t: ['compleanno', 'capodanno', 'festa', 'laurea'], i: '🎊' },
   stelledoro: { n: 'Stelle d\'oro', s: 'aria', t: ['natale', 'capodanno', 'festa'], p: ['stella'] },
+  fuochi: { n: 'Fuochi d’artificio', s: 'aria', t: ['capodanno', 'compleanno'], i: '🎆' },
+  bollicine: { n: 'Bolle di sapone', s: 'aria', t: ['battesimo', 'matrimonio', 'compleanno'], i: '🫧' },
+  lucciole: { n: 'Lucciole', s: 'aria', t: ['natale', 'matrimonio', 'amore'], i: '✨' },
+  palloncini: { n: 'Palloncini', s: 'aria', t: ['compleanno', 'battesimo', 'laurea', 'festa'], i: '🎈' },
+  foglie: { n: 'Foglie d’autunno', s: 'aria', t: ['compleanno', 'festa'], i: '🍂' },
   // ---------- testa ----------
   babbo: { n: 'Cappello di Babbo Natale', s: 'testa', t: ['natale'] },
   elfo: { n: 'Cappello da elfo', s: 'testa', t: ['natale'] },
@@ -153,6 +240,19 @@ export const EFFECTS = {
   regalo: { n: 'Pacco regalo', s: 'testa', t: ['natale', 'compleanno'] },
   palladineve: { n: 'Palla di neve', s: 'testa', t: ['natale'] },
   astronauta: { n: 'Casco da astronauta', s: 'testa', t: ['compleanno', 'festa'] },
+  tiara: { n: 'Tiara', s: 'testa', t: ['matrimonio', 'compleanno', 'festa'] },
+  capodanno: { n: 'Cilindro 2027', s: 'testa', t: ['capodanno'] },
+  afro: { n: 'Parrucca afro', s: 'testa', t: ['compleanno', 'festa'] },
+  clownparrucca: { n: 'Parrucca arcobaleno', s: 'testa', t: ['compleanno', 'festa'] },
+  mago: { n: 'Cappello da mago', s: 'testa', t: ['compleanno', 'festa', 'halloween'] },
+  romano: { n: 'Elmo romano', s: 'testa', t: ['compleanno', 'festa'] },
+  faraone: { n: 'Faraone', s: 'testa', t: ['compleanno', 'festa'] },
+  bombetta: { n: 'Bombetta', s: 'testa', t: ['compleanno', 'festa', 'matrimonio'] },
+  basco: { n: 'Basco', s: 'testa', t: ['compleanno', 'festa'] },
+  rana: { n: 'Occhi da rana', s: 'testa', t: ['compleanno', 'festa'] },
+  antenne: { n: 'Antenne da ape', s: 'testa', t: ['compleanno', 'festa'] },
+  antennecuore: { n: 'Antenne a cuore', s: 'testa', t: ['amore', 'compleanno', 'matrimonio'] },
+  mucca: { n: 'Corna da mucca', s: 'testa', t: ['compleanno', 'festa'] },
   // ---------- occhi ----------
   sole: { n: 'Occhiali da sole', s: 'occhi', t: ['festa', 'compleanno'] },
   cuoriocchi: { n: 'Occhiali a cuore', s: 'occhi', t: ['amore', 'matrimonio', 'compleanno'] },
@@ -166,6 +266,10 @@ export const EFFECTS = {
   anno: { n: 'Occhiali 2027', s: 'occhi', t: ['capodanno'] },
   sci: { n: 'Maschera da sci', s: 'occhi', t: ['natale', 'capodanno'] },
   monocolo: { n: 'Monocolo', s: 'occhi', t: ['matrimonio', 'festa'] },
+  aviatore: { n: 'Occhiali da aviatore', s: 'occhi', t: ['compleanno', 'festa'] },
+  tridocchi: { n: 'Occhiali 3D', s: 'occhi', t: ['compleanno', 'festa'] },
+  sub: { n: 'Maschera da sub', s: 'occhi', t: ['compleanno', 'festa'] },
+  groucho: { n: 'Occhiali con naso e baffi', s: 'occhi', t: ['compleanno', 'festa'] },
   // ---------- naso ----------
   nasorosso: { n: 'Naso rosso', s: 'naso', t: ['natale', 'compleanno', 'festa'] },
   cane: { n: 'Musetto da cane', s: 'naso', t: ['compleanno', 'festa'], p: ['cane', 'lingua'] },
@@ -182,15 +286,22 @@ export const EFFECTS = {
   vampiro: { n: 'Denti da vampiro', s: 'bocca', t: ['halloween'] },
   bacio: { n: 'Labbra rosse', s: 'bocca', t: ['amore', 'matrimonio', 'compleanno'] },
   rosa: { n: 'Rosa in bocca', s: 'bocca', t: ['amore', 'matrimonio'] },
+  trombetta: { n: 'Lingua di Menelik', s: 'bocca', t: ['capodanno', 'compleanno', 'festa'] },
+  leccalecca: { n: 'Lecca lecca', s: 'bocca', t: ['compleanno', 'festa'] },
+  ciuccio: { n: 'Ciuccio', s: 'bocca', t: ['compleanno', 'festa', 'battesimo'] },
   // ---------- collo ----------
   papillon: { n: 'Papillon', s: 'mento', t: ['matrimonio', 'laurea', 'capodanno'] },
   sciarpa: { n: 'Sciarpa di Natale', s: 'mento', t: ['natale'] },
   luci: { n: 'Collana di lucine', s: 'mento', t: ['natale'] },
+  cravatta: { n: 'Cravatta', s: 'mento', t: ['compleanno', 'festa', 'laurea'] },
+  medaglia: { n: 'Medaglia', s: 'mento', t: ['laurea', 'festa', 'compleanno'] },
+  hawaii: { n: 'Collana di fiori', s: 'mento', t: ['compleanno', 'festa'] },
+  perle: { n: 'Collana di perle', s: 'mento', t: ['matrimonio', 'festa'] },
   // ---------- guance ----------
   guance: { n: 'Cuoricini sulle guance', s: 'guance', t: ['amore', 'compleanno', 'battesimo'] },
   stelline: { n: 'Stelline sulle guance', s: 'guance', t: ['capodanno', 'compleanno', 'festa', 'natale'] },
 };
-export const SLOTS = { viso: 'Filtri', tipo: 'Personaggi', trucco: 'Trucchi dipinti', oggetto: 'Faccia su…', stile: 'Stile foto', aria: 'Atmosfera', testa: 'Testa', occhi: 'Occhi', naso: 'Naso', baffi: 'Baffi e barbe', bocca: 'Bocca', mento: 'Collo', guance: 'Guance' };
+export const SLOTS = { viso: 'Filtri', tipo: 'Personaggi', vestito: 'Vestiti', capelli: 'Capelli', trucco: 'Trucchi dipinti', oggetto: 'Faccia su…', stile: 'Stile foto', aria: 'Atmosfera', testa: 'Testa', occhi: 'Occhi', naso: 'Naso', baffi: 'Baffi e barbe', bocca: 'Bocca', mento: 'Collo', guance: 'Guance' };
 export const TOPICS = { natale: 'Natale', compleanno: 'Compleanno', matrimonio: 'Matrimonio', capodanno: 'Capodanno', halloween: 'Halloween', laurea: 'Laurea', battesimo: 'Battesimo', amore: 'Amore', festa: 'Festa' };
 export const byTopic = (...t) => Object.keys(EFFECTS).filter((k) => EFFECTS[k].t.some((x) => t.includes(x)));
 const ORDER = ['guance', 'mento', 'bocca', 'baffi', 'naso', 'occhi', 'testa'];
@@ -217,9 +328,11 @@ const pieces = (id) => EFFECTS[id]?.p || (OBJECTS[id] ? [] : null) || (PICS[id] 
 export const loadPics = () => Promise.all([...Object.keys(PICS).map(pic), ...PAINTS.map(sheetPic)].map((i) => { return i.complete ? null : new Promise((r) => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); }); }));
 export function drawEffects(g, faces, W, H, choice, list, still) {
   const all = faces.map((l, i) => ({ m: measure(l.points, W, H), pts: l.points.map((p) => ({ x: p.x * W, y: p.y * H })), ids: choice.includes('*') ? surprise(list, l.id ?? i) : choice }));
+  const wear = choice.find((k) => EFFECTS[k]?.v), dye = choice.find((k) => EFFECTS[k]?.c);
+  if (wear || dye) dress(tools(), g, W, H, all.map(({ m, pts }) => ({ x: pts[152].x * 0.5 + m.x * 0.5, y: m.y, chin: pts[152].y, w: m.w, a: m.a })), wear && EFFECTS[wear].v, dye && EFFECTS[dye].c, still); // per primi, sulla foto ancora com'è
   if (choice.includes('scambio')) swapFaces(g, all.map((f) => ({ pts: f.pts, w: f.m.w })), Faces.tris, still);
   for (const { m, pts, ids } of all) {
-    for (const id of ids) { const k = EFFECTS[id]?.w || id; if (WARPS[k]) reshape(g, pts, m.w, k, still); for (const f of EFFECTS[id]?.f || []) paintFace(tools(), g, pts, m.w, f, Faces.tris, still); if (EFFECTS[id]?.m === 'pianto') cry(g, pts, m.w); }
+    for (const id of ids) { const k = EFFECTS[id]?.w || id; if (WARPS[k]) reshape(g, pts, m.w, k, still); for (const f of EFFECTS[id]?.f || []) paintFace(tools(), g, pts, m.w, f, Faces.tris, still); if (EFFECTS[id]?.m === 'pianto') cry(g, pts, m.w); if (EFFECTS[id]?.m === 'quattro') fourEyes(tools(), g, pts, m); if (EFFECTS[id]?.m === 'sottosopra') upsideDown(tools(), g, pts, m); }
     const obj = ids.find((k) => OBJECTS[k]); if (obj) onObject(tools(), g, pts, m, obj, pic, PICS[obj]);
     const open = Math.hypot(pts[13].x - pts[14].x, pts[13].y - pts[14].y) / m.w;
     const parts = [...new Set(ids.filter((k) => !FALLS[k]).flatMap(pieces))].map((k) => [k, PART[k] || EFFECTS[k].s]).sort((a, b) => ORDER.indexOf(a[1]) - ORDER.indexOf(b[1]));
@@ -239,6 +352,9 @@ export function drawEffects(g, faces, W, H, choice, list, still) {
 export function effectIcon(id, size = 160) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), list = pieces(id).filter((k) => k !== 'lingua' || id === 'cane' || id === 'cagnolino');
   if (EFFECTS[id].i) { g.font = `${size * 0.56}px "Segoe UI Emoji","Noto Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(EFFECTS[id].i, size / 2, size * 0.55); return c; }
+  const cloth = EFFECTS[id].v && clothPic(EFFECTS[id].v), tint = HAIR[EFFECTS[id].c]; // vestiti: una maglietta di quella stoffa; capelli: una ciocca
+  if (cloth) { const go = () => { const z = size / 100; g.save(); g.beginPath(); [[36, 10], [50, 21], [64, 10], [82, 17], [97, 41], [80, 50], [76, 42], [77, 93], [23, 93], [24, 42], [20, 50], [3, 41], [18, 17]].forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * z, y * z)); g.closePath(); g.clip(); g.drawImage(cloth, 90, 20, 588, 588, 0, 8 * z, size, size); const q = g.createLinearGradient(0, 0, size, 0); [[0, 0.35], [0.3, 0], [0.7, 0], [1, 0.35]].forEach(([p, a]) => q.addColorStop(p, `rgba(0,0,0,${a})`)); g.fillStyle = q; g.fillRect(0, 0, size, size); g.restore(); }; if (cloth.complete) go(); else cloth.addEventListener('load', go, { once: true }); return c; }
+  if (tint) { g.lineCap = 'round'; for (let i = 0; i < 90; i++) { const t = i / 89, x = size * (0.24 + 0.52 * t); g.strokeStyle = tint === '*' ? `hsl(${t * 320},85%,${52 + Math.sin(i * 1.7) * 12}%)` : tint; g.globalAlpha = 1; g.lineWidth = size * 0.012; g.beginPath(); g.moveTo(x, size * 0.08); g.bezierCurveTo(x - size * 0.16, size * 0.36, x + size * 0.18, size * 0.6, x - size * 0.02, size * (0.86 + 0.06 * Math.sin(i * 2.3))); g.stroke(); if (tint !== '*') { g.globalAlpha = 0.28; g.strokeStyle = i % 3 ? '#000' : '#fff'; g.lineWidth = size * 0.006; g.stroke(); } } return c; }
   const paper = EFFECTS[id].s === 'trucco' && sheetPic(EFFECTS[id].f[0]); // trucchi: il foglio su un ovale color pelle
   if (paper) { const go = () => { const q = g.createRadialGradient(size * 0.45, size * 0.4, 0, size / 2, size / 2, size * 0.55); q.addColorStop(0, '#f0c5a4'); q.addColorStop(1, '#b98360'); g.fillStyle = q; g.beginPath(); g.ellipse(size / 2, size / 2, size * 0.36, size * 0.46, 0, 0, TAU); g.fill(); g.drawImage(paper, size * 0.04, size * 0.04, size * 0.92, size * 0.92); }; if (paper.complete) go(); else paper.addEventListener('load', go, { once: true }); return c; }
   if (OBJECTS[id]) list.push(id);

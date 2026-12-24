@@ -43,7 +43,9 @@ function duck() { if (!tune) return; const t = ac.currentTime, p = tune.g.gain, 
 
 export const VOICES = { sara: 'Sara (naturale)', nicola: 'Nicola (naturale)' };
 const READY = { 'Sorridi! Cheese!': 'cheese', 'Dite cheese!': 'dite', 'Sorridete!': 'sorridete', 'Buon Natale!': 'natale', 'Tutti insieme: auguri!': 'auguri', 'Fate una faccia buffa!': 'buffa', 'Mandate un bacio!': 'bacio',
-  'Guardate l\'obiettivo!': 'obiettivo', 'Che bella foto!': 'bella', 'Cambia posa!': 'posa', 'Pronti a muovervi!': 'muovervi', 'Pronti per il video!': 'video' };
+  'Guardate l\'obiettivo!': 'obiettivo', 'Che bella foto!': 'bella', 'Cambia posa!': 'posa', 'Pronti a muovervi!': 'muovervi', 'Pronti per il video!': 'video',
+  'Ciao! Vieni a farti una foto!': 'ciao', 'Ciao! Che bello vederti!': 'vederti', 'Benvenuti! Facciamo una foto?': 'benvenuti' };
+export const HELLO = ['Ciao! Vieni a farti una foto!', 'Ciao! Che bello vederti!', 'Benvenuti! Facciamo una foto?'];
 const plain = (t) => t.toLowerCase().replace(/[^a-zà-ú]+/g, ' ').trim();
 const index = new Map(Object.entries(READY).map(([t, f]) => [plain(t), f]));
 export const recorded = (t) => index.get(plain(t));

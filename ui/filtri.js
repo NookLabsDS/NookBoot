@@ -34,6 +34,7 @@ export const WARPS = {
   bebe: { smooth: 0.95, lens: [[[33, 133], 0.29, 0.42], [[263, 362], 0.29, 0.42], [[4, 1], 0.2, -0.36], [[13, 14], 0.26, -0.3], [[152], 0.36, -0.34], [[205, 50], 0.27, 0.3], [[425, 280], 0.27, 0.3]], blush: 0.5 },
   glamour: { smooth: 0.9, makeup: true, blush: 0.2, lens: [[[33, 133], 0.26, 0.2], [[263, 362], 0.26, 0.2], [[4, 2], 0.17, -0.16], [[13, 14], 0.25, 0.2], [[172, 136], 0.34, -0.2], [[397, 365], 0.34, -0.2]], contour: true },
   nonno: { smooth: 0 }, nonna: { smooth: 0 },
+  occhiazzurri: { iris: 'rgba(64,150,255,.78)' }, occhiverdi: { iris: 'rgba(40,190,95,.75)' }, occhiviola: { iris: 'rgba(160,70,255,.78)' }, occhidoro: { iris: 'rgba(255,180,20,.85)' },
   liscia: { smooth: 0.85 },
   trucco: { smooth: 0.7, makeup: true, lens: [[[33, 133], 0.24, 0.12], [[263, 362], 0.24, 0.12]] },
 };
@@ -189,9 +190,32 @@ export function swapFaces(g, faces, tris, still) {
 // ---------- cose che cadono davanti a tutti ----------
 const SNOW = [0, 1].map((k) => { const c = canvas(64, 64), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,.98)'); r.addColorStop(k ? 0.2 : 0.55, k ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.9)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return c; });
 const PAPER = ['#d4213d', '#e8b230', '#2a7fd4', '#2fa35a', '#e2e4ea', '#d64a9c'];
-export const FALLS = { nevicata: { n: 220, v: 0.13, size: 0.009, far: 0.03 }, cuoricini: { n: 26, v: 0.1, size: 0.035, far: 0.05, pic: ['cuore'], up: true }, petali: { n: 34, v: 0.12, size: 0.025, far: 0.035, pic: ['petalo'], turn: true }, coriandoli: { n: 170, v: 0.26, size: 0.013, far: 0.012, turn: true }, stelledoro: { n: 34, v: 0.12, size: 0.018, far: 0.03, pic: ['stella'], turn: true } };
+export const FALLS = { nevicata: { n: 220, v: 0.13, size: 0.009, far: 0.03 }, cuoricini: { n: 26, v: 0.1, size: 0.035, far: 0.05, pic: ['cuore'], up: true }, petali: { n: 34, v: 0.12, size: 0.025, far: 0.035, pic: ['petalo'], turn: true }, coriandoli: { n: 170, v: 0.26, size: 0.013, far: 0.012, turn: true }, stelledoro: { n: 34, v: 0.12, size: 0.018, far: 0.03, pic: ['stella'], turn: true }, fuochi: {}, bollicine: { n: 26, v: 0.09, size: 0.03, far: 0.055, up: true, draw: 'bolla' }, lucciole: { n: 60, v: 0.03, size: 0.012, far: 0.022, up: true, draw: 'luce' }, palloncini: { n: 16, v: 0.11, size: 0.05, far: 0.06, up: true, draw: 'palla' }, foglie: { n: 34, v: 0.13, size: 0.022, far: 0.034, turn: true, draw: 'foglia' } };
+// disegni pronti, fatti una volta sola
+const made = {};
+function sprite(kind, i) {
+  const k = kind + (kind === 'palla' || kind === 'foglia' ? i % 5 : 0); if (made[k]) return made[k]; const c = canvas(256, 256), g = c.getContext('2d'), rad = (x, y, r0, r1, st) => { const q = g.createRadialGradient(x, y, r0, 128, 128, r1); st.forEach(([p, a]) => q.addColorStop(p, a)); return q; };
+  if (kind === 'bolla') { g.fillStyle = rad(128, 128, 60, 120, [[0, 'rgba(255,255,255,.02)'], [0.6, 'rgba(180,225,255,.10)'], [0.85, 'rgba(255,170,235,.38)'], [0.94, 'rgba(150,255,235,.6)'], [1, 'rgba(255,255,255,.75)']]); g.beginPath(); g.arc(128, 128, 119, 0, 7); g.fill(); g.filter = 'blur(3px)'; g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(84, 74, 26, 13, -0.75, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(176, 190, 30, 9, -0.75, 0, 7); g.fill(); }
+  else if (kind === 'luce') { g.fillStyle = rad(128, 128, 0, 124, [[0, 'rgba(255,255,235,1)'], [0.1, 'rgba(255,236,150,.95)'], [0.32, 'rgba(255,196,70,.32)'], [1, 'rgba(255,170,40,0)']]); g.fillRect(0, 0, 256, 256); }
+  else if (kind === 'palla') { const col = [['#ff6b7a', '#d4102c', '#7c0416'], ['#ffe08a', '#e8a91c', '#8f5c06'], ['#8fc4ff', '#1f6fe0', '#0a2f78'], ['#ff9fd6', '#e0409c', '#7d0f52'], ['#9ff0b4', '#22a852', '#0a5426']][i % 5]; g.strokeStyle = 'rgba(240,240,240,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(128, 196); g.bezierCurveTo(112, 216, 146, 232, 128, 255); g.stroke(); g.fillStyle = rad(96, 66, 6, 128, [[0, col[0]], [0.45, col[1]], [1, col[2]]]); g.beginPath(); g.moveTo(128, 194); g.bezierCurveTo(56, 168, 44, 100, 62, 62); g.bezierCurveTo(80, 12, 176, 12, 194, 62); g.bezierCurveTo(212, 100, 200, 168, 128, 194); g.fill(); g.beginPath(); g.moveTo(128, 190); g.lineTo(117, 204); g.lineTo(139, 204); g.fill(); g.filter = 'blur(5px)'; g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(93, 66, 12, 26, 0.45, 0, 7); g.fill(); }
+  else { const col = [['#e8902a', '#a8440e'], ['#d23a1c', '#7c120a'], ['#f0b832', '#b8701a'], ['#a85a22', '#5a2a10'], ['#e06a1a', '#9a2a0c']][i % 5], q = g.createLinearGradient(60, 30, 200, 230); q.addColorStop(0, col[0]); q.addColorStop(1, col[1]); g.fillStyle = q; g.beginPath(); for (let a = 0; a < 200; a++) { const t = a / 200 * Math.PI * 2, r = 96 * (0.55 + 0.3 * Math.abs(Math.cos(t * 2.5)) ** 1.3 + 0.10 * Math.abs(Math.sin(t * 12))) * (Math.abs(t - Math.PI) < 0.35 ? 0.75 : 1); g.lineTo(128 + Math.sin(t) * r, 118 - Math.cos(t) * r); } g.fill(); g.strokeStyle = 'rgba(70,25,5,.6)'; g.lineWidth = 3; for (const t of [0, 1.25, -1.25, 2.4, -2.4]) { g.beginPath(); g.moveTo(128, 150); g.lineTo(128 + Math.sin(t) * 72, 118 - Math.cos(t) * 72); g.stroke(); } g.lineWidth = 5; g.beginPath(); g.moveTo(128, 150); g.lineTo(124, 246); g.stroke(); }
+  return (made[k] = c);
+}
+function fireworks(g, W, H, faces) {
+  const t = performance.now() / 1000; g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+  for (let i = 0; i < 7; i++) {
+    const T = 2.6, z = t / T + i / 7, n = Math.floor(z), p = z - n, a = rand(n + i * 13, 1), x = (0.08 + 0.84 * a) * W, y = (0.10 + 0.34 * rand(n + i * 13, 2)) * H, hue = Math.floor(rand(n + i * 13, 3) * 6) * 60, R = W * (0.10 + 0.09 * rand(n + i * 13, 4));
+    if (faces.some((f) => Math.hypot(f.x - x, f.y - y) < f.w * 0.9)) continue;
+    if (p < 0.22) { const q = p / 0.22, yy = H - (H - y) * (1 - (1 - q) ** 2); g.strokeStyle = 'rgba(255,220,150,.8)'; g.lineWidth = W * 0.003; g.beginPath(); g.moveTo(x, yy); g.lineTo(x, yy + H * 0.05 * (1 - q)); g.stroke(); continue; }
+    const q = (p - 0.22) / 0.78, r = 1 - (1 - q) ** 3, fade = Math.max(0, 1 - q ** 2.2);
+    if (q < 0.12) { const s = g.createRadialGradient(x, y, 0, x, y, R); s.addColorStop(0, `hsla(${hue},100%,85%,${0.9 * (1 - q / 0.12)})`); s.addColorStop(1, 'transparent'); g.fillStyle = s; g.fillRect(x - R, y - R, 2 * R, 2 * R); }
+    for (let k = 0; k < 64; k++) { const an = k * 2.39996, l = Math.sqrt((k + 0.5) / 64) ** 0.6 * R * (0.85 + 0.3 * rand(k, i)), px = (e) => [x + Math.cos(an) * l * e, y + Math.sin(an) * l * e + H * 0.10 * q * q * e], [x1, y1] = px(r), [x0, y0] = px(Math.max(0, r - 0.16 * (1 - q * 0.6))); const s = g.createLinearGradient(x0, y0, x1, y1), h = hue + (k % 3 === 0 ? 40 : 0); s.addColorStop(0, `hsla(${h},100%,55%,0)`); s.addColorStop(1, `hsla(${h},100%,${70 + 15 * (1 - q)}%,${fade * (q > 0.6 ? 0.5 + 0.5 * Math.abs(Math.sin(t * 20 + k)) : 1)})`); g.strokeStyle = s; g.lineWidth = W * 0.0026; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+  }
+  g.restore();
+}
 const rand = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 export function fall(g, W, H, id, faces, pic) {
+  if (id === 'fuochi') return fireworks(g, W, H, faces);
   const f = FALLS[id], t = performance.now() / 1000;
   g.save();
   for (let i = 0; i < f.n; i++) {
@@ -199,7 +223,8 @@ export function fall(g, W, H, id, faces, pic) {
     const face = faces.reduce((a, q) => Math.min(a, Math.hypot(x - q.x, (y - q.y) * 0.8) / q.w), 9); // i visi restano liberi
     const a = Math.min(1, Math.max(0, (face - 0.5) * 3)) * (id === 'nevicata' ? 0.9 - near * 0.25 : 1); if (a < 0.02) continue;
     const spin = t * (0.8 + rand(i, 6) * 1.8) + i, flip = f.turn ? Math.cos(spin * 1.3) : 1; g.save(); g.globalAlpha = a; g.translate(x, y);
-    if (f.pic) { const im = pic(f.pic[i % f.pic.length]); g.rotate(f.turn ? spin * 0.7 : Math.sin(spin * 0.6) * 0.25); g.scale(Math.max(0.18, Math.abs(flip)), 1); if (im.naturalWidth) g.drawImage(im, -size, -size, size * 2, size * 2); }
+    if (f.draw) { const im = sprite(f.draw, i); if (f.draw === 'luce') { g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * (0.35 + 0.65 * Math.abs(Math.sin(t * (0.8 + rand(i, 7)) + i * 2))); } g.rotate(f.turn ? spin * 0.7 : f.draw === 'palla' ? Math.sin(spin * 0.5) * 0.12 : 0); g.scale(f.turn ? Math.max(0.2, Math.abs(flip)) : 1, 1); g.drawImage(im, -size, -size, size * 2, size * 2); }
+    else if (f.pic) { const im = pic(f.pic[i % f.pic.length]); g.rotate(f.turn ? spin * 0.7 : Math.sin(spin * 0.6) * 0.25); g.scale(Math.max(0.18, Math.abs(flip)), 1); if (im.naturalWidth) g.drawImage(im, -size, -size, size * 2, size * 2); }
     else if (id === 'coriandoli') { g.rotate(spin); g.scale(1, Math.max(0.12, Math.abs(flip))); g.fillStyle = PAPER[i % 6]; g.fillRect(-size / 2, -size * 0.32, size, size * 0.64); g.fillStyle = flip > 0 ? `rgba(255,255,255,${flip * 0.35})` : `rgba(0,0,0,${-flip * 0.35})`; g.fillRect(-size / 2, -size * 0.32, size, size * 0.64); }
     else g.drawImage(SNOW[near > 0.45 ? 1 : 0], -size / 2, -size / 2, size, size);
     g.restore();

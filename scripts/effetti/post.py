@@ -3,13 +3,12 @@ import sys,os,json,glob
 from PIL import Image
 import numpy as np
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../ui/');D=R+'effetti/';M={}
-A7='arancia patata biscotto pallina toast girasole avocado luna unicorno orso topo volpe maiale musomaiale leone anno sombrero vichingo cuffie sci farfalle monocolo luci regalo palladineve astronauta'.split()
-if len(sys.argv)>1:A7=[k for k in A7 if os.path.exists(f'out/{k}.png')]
-K=open('tutti.sh').read().split('oggetti5 ')[1].split()
+K=[k for l in open('tutti.sh') if l.startswith('# bash') for k in l.split()[4:]]
 for k in K:
     f=f'out/{k}.png'
     im=Image.open(f).convert('RGBA');cx,cz,w,h=map(float,open(f'out/{k}.txt').read().split());a=np.asarray(im).copy();H,W=a.shape[:2]
     if k=='orecchiecane':cz-=.09
+    if k in('perle','cravatta'):cz+=.13 if k=='perle' else .12 # più vicine al collo
     if W<w*400:print('piccola',k,W);
     al=a[...,3].astype(np.float32);d=max(8,int(min(W,H)*.07));x=np.minimum(np.arange(W),np.arange(W)[::-1]);y=np.minimum(np.arange(H),np.arange(H)[::-1]);r=np.clip(np.minimum.outer(y,x)/d,0,1);r=r*r*(3-2*r)
     solid=al>200;soft=np.where(solid & (k in('orecchiecane',)),al,al*r)
