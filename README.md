@@ -25,6 +25,9 @@ Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, ef
 
 La più recente è in alto.
 
+### 1.17.2 · 24 dicembre 2026
+- Sfondo senza telo: il ritaglio dal vivo lavora quasi tutto sulla scheda grafica e segue ogni immagine della macchina. Bordi più fermi.
+
 ### 1.17.1 · 24 dicembre 2026
 - Sfondo senza telo molto più fluido: dal vivo la persona si ritaglia con un modello rapido, la foto finale usa ancora quello preciso.
 - Al momento dello scatto lampo e suono partono subito, i calcoli vengono dopo.

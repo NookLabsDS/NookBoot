@@ -4,6 +4,7 @@
 export const CLOTHES = ['babbo', 'elfo', 'renna', 'maglione', 'smoking', 'sposo', 'principe', 'marinaio', 'pirata', 'scheletro', 'supereroe', 'chef', 'dottore', 'azzurri', 'hawaii', 'jeans', 'pelle', 'scozzese', 'righe', 'leopardo', 'tigre', 'mucca', 'mimetica', 'oro', 'argento', 'fucsia', 'arcobaleno', 'galassia', 'neon', 'pizzo'];
 export const HAIR = { biondo: '#e9c46a', platino: '#f1ebdd', rame: '#c4501a', rosso: '#d0101e', rosa: '#ff6fb5', viola: '#8b3fe0', blu: '#1f62ff', turchese: '#14c8c0', verde: '#22b455', nero: '#17161a', argento: '#b9c0cc', arcobaleno: '*' };
 import { motore } from './effetti.js';
+import { Figure } from './figura.js';
 const sheets = {};
 export const clothPic = (k) => (sheets[k] ||= Object.assign(new Image(), { src: new URL(`vestiti/${k}.webp`, import.meta.url).href }));
 let net = null, quick = null, ready = null, last = 0, took = 60, mask = null, bodies = [], tiny = null, look = null;
@@ -78,10 +79,20 @@ const CUT = `precision highp float;varying vec2 v;uniform sampler2D img,mask;uni
 // Dal vivo metà conti (25 punti invece di 49) e bordo un po' più stretto, perché la figura rapida è più larga del vero
 const CUTLIVE = CUT.replace('i=-3;i<=3', 'i=-2;i<=2').replace('j=-3;j<=3', 'j=-2;j<=2').replace('vec2(float(i),float(j))*px', 'vec2(float(i),float(j))*px*1.4').replace('.42,.80', '.56,.92');
 let cutProg = null, liveProg = null, cutFrom = null, held = null, heldAt = 0, heldTook = 80, heldStamp = null;
+// Dal vivo: figura rapida e ritaglio sulla scheda grafica, a ogni immagine nuova. Un po' della figura di prima toglie il tremolio dei bordi
+let live = null, soft = null;
+function cutLive(src, W, H) {
+  live ||= new Figure(); if (!live.g) return null;
+  const s = Math.min(1, 1056 / W); wide.getContext('2d', { willReadFrequently: true }).drawImage(src, 0, 0, 256, 144);
+  const r = quick.segment(wide), a = r.confidenceMasks[0].getAsFloat32Array(), old = soft; if (!old) soft = new Uint8Array(a.length);
+  for (let i = 0; i < a.length; i++) { const v = a[i] * 255; soft[i] = old ? v * 0.72 + old[i] * 0.28 : v; } r.close();
+  return live.draw(src, Math.round(W * s), Math.round(H * s), soft, 256, 144);
+}
 export const bodyReady = () => !!(quick || net);
 export function cutout(T, src, still, stamp) {
   const W0 = src.videoWidth || src.width, H0 = src.videoHeight || src.height, now = performance.now();
-  if (!still && held && ((stamp !== undefined && stamp === heldStamp) || now - heldAt < heldTook * 0.8)) return held; // dal vivo figura e contorno sono sempre dello stesso istante
+  if (!still && held && ((stamp !== undefined && stamp === heldStamp) || (held !== live?.c && now - heldAt < heldTook * 0.8))) return held; // dal vivo figura e contorno sono sempre dello stesso istante
+  if (!still && quick) { if (held === live?.c && now - heldAt < 25) return held; const c = cutLive(src, W0, H0); if (c) { held = c; heldAt = now; heldStamp = stamp; return c; } }
   const s = Math.min(1, (still ? 2400 : 1056) / W0), w = Math.round(W0 * s), h = Math.round(H0 * s), pic = canvas(w, h); pic.getContext('2d').drawImage(src, 0, 0, w, h);
   const S = still > 1 ? 1024 : 384, m = canvas(S, Math.round((S * h) / w)), k = m.getContext('2d'), box = canvas(512, 512), q = box.getContext('2d'); k.imageSmoothingQuality = 'high';
   if (quick) k.drawImage(outline(pic), 0, 0, m.width, m.height); else { q.drawImage(pic, 0, 0, 512, 512); k.drawImage(classify(box), 0, 0, m.width, m.height); }
