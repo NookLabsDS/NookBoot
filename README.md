@@ -25,6 +25,10 @@ Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, ef
 
 La più recente è in alto.
 
+### 1.17.1 · 24 dicembre 2026
+- Sfondo senza telo molto più fluido: dal vivo la persona si ritaglia con un modello rapido, la foto finale usa ancora quello preciso.
+- Al momento dello scatto lampo e suono partono subito, i calcoli vengono dopo.
+
 ### 1.17.0 · 24 dicembre 2026
 - Anteprime con due persone vere al posto dei disegni, in quattro pose: una diversa per ogni foto del modello. Sono immagini create apposta.
 - Programma più veloce: lo schermo si ridisegna solo quando arriva un'immagine nuova e la ricerca dei visi lavora in un filo a parte, senza bloccare i tocchi.

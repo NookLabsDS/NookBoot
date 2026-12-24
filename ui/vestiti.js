@@ -1,3 +1,4 @@
+// persona.tflite distingue vestiti, capelli e pelle ma è lento; figura.tflite dice solo dov'è la persona ed è circa 40 volte più rapido: serve per lo sfondo dal vivo.
 // Vestiti e capelli: un modello riconosce la persona punto per punto (Apache 2.0, tutto sul PC), poi stoffa e colore
 // vengono messi solo dove ci sono davvero, tenendo pieghe, luci e ombre della foto.
 export const CLOTHES = ['babbo', 'elfo', 'renna', 'maglione', 'smoking', 'sposo', 'principe', 'marinaio', 'pirata', 'scheletro', 'supereroe', 'chef', 'dottore', 'azzurri', 'hawaii', 'jeans', 'pelle', 'scozzese', 'righe', 'leopardo', 'tigre', 'mucca', 'mimetica', 'oro', 'argento', 'fucsia', 'arcobaleno', 'galassia', 'neon', 'pizzo'];
@@ -5,17 +6,23 @@ export const HAIR = { biondo: '#e9c46a', platino: '#f1ebdd', rame: '#c4501a', ro
 import { motore } from './effetti.js';
 const sheets = {};
 export const clothPic = (k) => (sheets[k] ||= Object.assign(new Image(), { src: new URL(`vestiti/${k}.webp`, import.meta.url).href }));
-let net = null, ready = null, last = 0, took = 60, mask = null, bodies = [], tiny = null, look = null;
+let net = null, quick = null, ready = null, last = 0, took = 60, mask = null, bodies = [], tiny = null, look = null;
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 export function loadBody() {
   return (ready ||= (async () => {
     const v = await import('./viso/vision.mjs'), here = (f) => new URL('viso/' + f, import.meta.url).href;
-    const n = await v.ImageSegmenter.createFromOptions({ wasmLoaderPath: here('motore.js'), wasmBinaryPath: await motore() }, { baseOptions: { modelAssetPath: here('persona.tflite'), delegate: 'CPU' }, runningMode: 'IMAGE', outputCategoryMask: false, outputConfidenceMasks: true });
-    const c = canvas(64, 64); c.getContext('2d').fillRect(0, 0, 64, 64); n.segment(c).close(); net = n;
+    const open = async (f) => { const n = await v.ImageSegmenter.createFromOptions({ wasmLoaderPath: here('motore.js'), wasmBinaryPath: await motore() }, { baseOptions: { modelAssetPath: here(f), delegate: 'CPU' }, runningMode: 'IMAGE', outputCategoryMask: false, outputConfidenceMasks: true }); const c = canvas(64, 64); c.getContext('2d').fillRect(0, 0, 64, 64); n.segment(c).close(); return n; };
+    quick = await open('figura.tflite').catch((e) => { console.warn(e); return null; }); net = await open('persona.tflite');
   })().catch((e) => { ready = null; throw e; }));
 }
 const N = 256;
 let buf = null;
+const wide = canvas(256, 144), wideOut = canvas(256, 144);
+function outline(src) { // come classify, ma riempie solo il blu
+  wide.getContext('2d', { willReadFrequently: true }).drawImage(src, 0, 0, 256, 144);
+  const r = quick.segment(wide), a = r.confidenceMasks[0].getAsFloat32Array(), g = wideOut.getContext('2d', { willReadFrequently: true }), d = g.createImageData(256, 144), q = d.data;
+  for (let i = 0, k = 0; i < a.length; i++, k += 4) { q[k + 2] = a[i] * 255; q[k + 3] = 255; } g.putImageData(d, 0, 0); r.close(); return wideOut;
+}
 // Rosso = vestiti, verde = capelli, blu = persona intera
 function classify(src) {
   const r = net.segment(src), m = r.confidenceMasks, w = m[0].width, h = m[0].height, a = m[4].getAsFloat32Array(), b = m[1].getAsFloat32Array(), s = m[0].getAsFloat32Array();
@@ -68,20 +75,22 @@ export function dress(T, g, W, H, people, cloth, hair, still) {
 const CUT = `precision highp float;varying vec2 v;uniform sampler2D img,mask;uniform vec2 px;void main(){vec3 c=texture2D(img,v).rgb;float s=0.,w=0.;
  for(int i=-3;i<=3;i++)for(int j=-3;j<=3;j++){vec2 o=vec2(float(i),float(j))*px;vec3 d=texture2D(img,v+o).rgb-c;float k=exp(-dot(d,d)*38.-float(i*i+j*j)*.10);s+=texture2D(mask,v+o).b*k;w+=k;}
  float m=texture2D(mask,v).b,a=mix(s/w,m,.25);a=smoothstep(.42,.80,a);gl_FragColor=vec4(c*a,a);}`;
-let cutProg = null, cutFrom = null, held = null, heldAt = 0, heldTook = 80, heldStamp = null;
-export const bodyReady = () => !!net;
+// Dal vivo metà conti (25 punti invece di 49) e bordo un po' più stretto, perché la figura rapida è più larga del vero
+const CUTLIVE = CUT.replace('i=-3;i<=3', 'i=-2;i<=2').replace('j=-3;j<=3', 'j=-2;j<=2').replace('vec2(float(i),float(j))*px', 'vec2(float(i),float(j))*px*1.4').replace('.42,.80', '.56,.92');
+let cutProg = null, liveProg = null, cutFrom = null, held = null, heldAt = 0, heldTook = 80, heldStamp = null;
+export const bodyReady = () => !!(quick || net);
 export function cutout(T, src, still, stamp) {
   const W0 = src.videoWidth || src.width, H0 = src.videoHeight || src.height, now = performance.now();
   if (!still && held && ((stamp !== undefined && stamp === heldStamp) || now - heldAt < heldTook * 0.8)) return held; // dal vivo figura e contorno sono sempre dello stesso istante
   const s = Math.min(1, (still ? 2400 : 1056) / W0), w = Math.round(W0 * s), h = Math.round(H0 * s), pic = canvas(w, h); pic.getContext('2d').drawImage(src, 0, 0, w, h);
   const S = still > 1 ? 1024 : 384, m = canvas(S, Math.round((S * h) / w)), k = m.getContext('2d'), box = canvas(512, 512), q = box.getContext('2d'); k.imageSmoothingQuality = 'high';
-  q.drawImage(pic, 0, 0, 512, 512); k.drawImage(classify(box), 0, 0, m.width, m.height);
-  if (still > 1 && w > h) for (const x of [0, 0.5, 1]) { // più da vicino, a riquadri
+  if (quick) k.drawImage(outline(pic), 0, 0, m.width, m.height); else { q.drawImage(pic, 0, 0, 512, 512); k.drawImage(classify(box), 0, 0, m.width, m.height); }
+  if (still > 1 && net && w > h) for (const x of quick && w <= h * 1.6 ? [0, 1] : [0, 0.5, 1]) { // più da vicino, a riquadri
     const x0 = (w - h) * x; q.drawImage(pic, x0, 0, h, h, 0, 0, 512, 512); const c = classify(box), z = canvas(N, N), e = z.getContext('2d'); e.drawImage(c, 0, 0, N, N); e.globalCompositeOperation = 'destination-in'; const f = e.createLinearGradient(0, 0, N, 0); f.addColorStop(0, x ? 'transparent' : '#000'); f.addColorStop(0.18, '#000'); f.addColorStop(0.82, '#000'); f.addColorStop(1, x < 1 ? 'transparent' : '#000'); e.fillStyle = f; e.fillRect(0, 0, N, N);
     k.drawImage(z, (x0 / w) * m.width, 0, (h / w) * m.width, m.height);
   }
-  const gl = T.gl; if (cutFrom !== gl) { cutFrom = gl; cutProg = T.program('attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}', CUT); }
-  T.begin(cutProg, w, h); const used = [T.texture(0, pic), T.texture(1, m)], u = (n) => gl.getUniformLocation(cutProg, n); gl.uniform1i(u('img'), 0); gl.uniform1i(u('mask'), 1); gl.uniform2f(u('px'), 0.9 / m.width, 0.9 / m.height);
-  const off = T.attribute(cutProg, 'p', 2, [-1, -1, 1, -1, -1, 1, 1, 1]); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); const out = canvas(w, h); out.getContext('2d').drawImage(T.box, 0, 0); off(); used.forEach((x) => gl.deleteTexture(x));
+  const gl = T.gl; if (cutFrom !== gl) { cutFrom = gl; const vs = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'; cutProg = T.program(vs, CUT); liveProg = T.program(vs, CUTLIVE); }
+  const prg = quick && still < 2 ? liveProg : cutProg; T.begin(prg, w, h); const used = [T.texture(0, pic), T.texture(1, m)], u = (n) => gl.getUniformLocation(prg, n); gl.uniform1i(u('img'), 0); gl.uniform1i(u('mask'), 1); gl.uniform2f(u('px'), 0.9 / m.width, 0.9 / m.height);
+  const off = T.attribute(prg, 'p', 2, [-1, -1, 1, -1, -1, 1, 1, 1]); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); const out = canvas(w, h); out.getContext('2d').drawImage(T.box, 0, 0); off(); used.forEach((x) => gl.deleteTexture(x));
   if (!still) { held = out; heldAt = performance.now(); heldTook = heldAt - now; heldStamp = stamp; } return out;
 }

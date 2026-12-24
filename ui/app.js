@@ -382,10 +382,12 @@ async function photoFlow(id, layout) {
     show('shooting', el('div', { className: 'pill', textContent: n > 1 ? `Foto ${i + 1} di ${n}` : 'Guarda l\'obiettivo' }));
     await countdown(i ? C.nextCountdown : C.countdown, id, undefined, i ? '' : C.startText);
     let pic = await takePhoto(); check(id);
-    if (C.autoLight && source !== 'demo') try { const [w, h] = dim(pic); if (C.fx) await faces.load().catch(() => {}); const fixed = fixLight(pic, faces.still(pic, w, h)); if (fixed !== pic) { pic.close?.(); pic = fixed; } } catch (e) { console.error(e); } // se non riesce resta la foto com'è
-    flash(); count.hidden = true;
-    const c = treat(pic, 2400); pic.close?.(); shots.push(c);
-    frozen = true; // mostra per un attimo la foto appena scattata
+    // prima il lampo, poi i conti: così schermo e suono partono nel momento dello scatto
+    frozen = true; flash(); count.hidden = true; await sleep(90); check(id);
+    let list = null;
+    if (C.autoLight && source !== 'demo') try { const [w, h] = dim(pic); if (C.fx) await faces.load().catch(() => {}); list = faces.still(pic, w, h); const fixed = fixLight(pic, list); if (fixed !== pic) { pic.close?.(); pic = fixed; } } catch (e) { console.error(e); } // se non riesce resta la foto com'è
+    const c = treat(pic, 2400, undefined, bdImg, faces.net ? list : null); pic.close?.(); shots.push(c);
+    // mostra per un attimo la foto appena scattata
     stage.getContext('2d').drawImage(c, 0, 0, stage.width, stage.height);
     await sleep(1300); check(id);
   }
