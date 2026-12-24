@@ -14,7 +14,7 @@ for k in K:
     if solid[0].any() or solid[:,0].any() or solid[:,-1].any() or solid[-1].any():print('tocca il bordo',k,solid[0].any(),solid[-1].any(),solid[:,0].any(),solid[:,-1].any())
     if k=='barbababbo':
         c=a[...,:3].astype(np.float32);v=np.percentile(c[al>200].mean(-1),[4,88]);a[...,:3]=np.clip(95+(c-v[0])/(v[1]-v[0])*150,40,253) # barba bianca davvero
-    lum=a[...,:3].max(-1);sh=(lum<30)&(al<235)&(k not in('sole','pixel','tigre','gatto','strega','pirata','barbanera'));soft=np.where(sh,soft*.72,soft)
+    lum=a[...,:3].max(-1);sh=lum<=3;soft=np.where(sh,soft*.66,soft)
     a[...,3]=np.clip(soft,0,255);ys,xs=np.where(a[...,3]>200);vis=np.where(a[...,3]>120)
     b=[xs.min(),ys.min(),xs.max(),ys.max()] if len(xs) else [0,0,W,H]
     q=lambda X,Y:(cx-w/2+X/W*w,cz+h/2-Y/H*h);x0,z1=q(b[0],b[1]);x1,z0=q(b[2],b[3])
