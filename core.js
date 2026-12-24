@@ -16,13 +16,14 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'booth', privileges: { standard:
 
 const FILTERS = ['cagnolino', 'gattino', 'coniglietto', 'rennina', 'santa', 'occhioni', 'boccona', 'nasone', 'faccione', 'alieno', 'scambio', 'liscia', 'trucco']; // filtri stile Snapchat
 const FILTERS2 = ['testina', 'boccuccia', 'guanciotte', 'faccialunga', 'faccialarga', 'specchio', 'specchio2', 'boccocchi', 'pupazzo', 'ghiaccio', 'vampiretto', 'zombi', 'stregaverde', 'diavoletto', 'angioletto', 'piratone', 'sposina', 'signore', 'laureato', 'nevicata', 'cuoricini', 'petali', 'coriandoli', 'stelledoro'];
+const FILTERS3 = ['arcobaleno', 'drago', 'laser', 'innamorato', 'piantone', 'sorrisone', 'musone', 'arrabbiato', 'bebe', 'glamour', 'nonno', 'nonna', 'orsetto', 'volpina', 'topino', 'maialino', 'leoncino', 'unicornino', 'sciatore', 'messicano', 'gamer', 'trtigre', 'trleopardo', 'trfarfalla', 'trteschio', 'trclown', 'trpanda', 'trzebra', 'trtricolore', 'trragnatela', 'trbrina', 'trglitter', 'trzucca', 'trcuciture', 'trmimo', 'trlentiggini', 'arancia', 'patata', 'biscotto', 'pallina', 'toast', 'girasole', 'avocado', 'luna', 'fumetto', 'matita', 'acquerello', 'popart', 'vhs', 'glitch', 'neon', 'termica', 'pixelato', 'caleidoscopio', 'meta', 'quattro', 'nove', 'bolla', 'onde', 'sogno', 'tridi', 'notturna', 'pellicola', 'scintille', 'vortice', 'fantasma', 'unicorno', 'orso', 'topo', 'volpe', 'maiale', 'leone', 'sombrero', 'vichingo', 'cuffie', 'farfalle', 'regalo', 'palladineve', 'astronauta', 'anno', 'sci', 'monocolo', 'musomaiale', 'luci'];
 const DEFAULTS = {
   eventName: 'Buon Natale', eventSub: 'Natale 2026', titleOn: true, subOn: true, date: true,
-  modes: { photo: true, gif: true, boomerang: true, video: true },
+  modes: { photo: true, gif: true, boomerang: true, video: true, scan: true },
   source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
   countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 60, sounds: true, volume: 80, voice: true, voiceName: 'sara', cheeseText: 'Sorridi! Cheese!', cheeseAt: 3, startText: 'Guardate l\'obiettivo!', readyText: 'Che bella foto!', countSound: 'bip', shotSound: 'otturatore', readyMusic: 'jingle', filters: true, gallery: true, pin: '1234', osk: true,
   attract: true, attractAfter: 60, attractSecs: 6, attractPhotos: true, attractText: 'Tocca per iniziare', bgMusic: 'carillon', bgVol: 50, bgOwn: [], // schermo d'attesa
-  fx: true, fxGuest: true, fxFixed: [], fxList: [...FILTERS, ...FILTERS2, 'babbo', 'elfo', 'renna', 'albero', 'aureola', 'corona', 'sole', 'tondi', 'neve', 'alberiocchi', 'stelleocchi', 'nasorosso', 'carota', 'barbababbo', 'folti', 'manubrio', 'sciarpa', 'stelline'], // effetti sul viso
+  fx: true, fxGuest: true, fxFixed: [], fxList: [...FILTERS, ...FILTERS2, ...FILTERS3, 'babbo', 'elfo', 'renna', 'albero', 'aureola', 'corona', 'sole', 'tondi', 'neve', 'alberiocchi', 'stelleocchi', 'nasorosso', 'carota', 'barbababbo', 'folti', 'manubrio', 'sciarpa', 'stelline'], // effetti sul viso
   custom: [], xmas: true, occasions: [], occasion: '',
   layouts: ['strisce', 'singola', 'griglia'],
   theme: 'natale', bg: '#7d1522', ink: '#fff6e6', accent: '#e9b44c', deco: '#2f7a4f', titleColor: '', subColor: '', font: 'Pacifico', titleSize: 100, decor: 'ghirlanda', border: 6, round: false,
@@ -62,8 +63,8 @@ function loadCfg() {
     if (c.theme && c.theme !== 'natale') cfg.border = 0;
   }
   if (cfg.look < 2) { cfg.look = 2; cfg.printOn = true; } // dalla 1.5.2 la stampa torna, insieme al QR
-  // Filtri nuovi: si aggiungono anche a chi aveva già scelto gli effetti (1.11.0 e 1.12.0)
-  for (const [step, news] of [[3, FILTERS], [4, FILTERS2]]) if (cfg.look < step) {
+  // Filtri nuovi: si aggiungono anche a chi aveva già scelto gli effetti (1.11.0, 1.12.0 e 1.13.0)
+  for (const [step, news] of [[3, FILTERS], [4, FILTERS2], [5, FILTERS3]]) if (cfg.look < step) {
     cfg.look = step; const add = (l) => (Array.isArray(l) ? [...l, ...news.filter((k) => !l.includes(k))] : l);
     cfg.fxList = add(cfg.fxList); cfg.occasions = (cfg.occasions || []).map((o) => (o.look?.fxList ? { ...o, look: { ...o.look, fxList: add(o.look.fxList) } } : o));
   }

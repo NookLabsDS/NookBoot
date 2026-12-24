@@ -27,6 +27,13 @@ export const WARPS = {
   diavoletto: { tint: ['#d42a1c', 0.68], lips: 'rgba(60,0,0,.7)', lids: 'rgba(40,0,0,.6)', iris: '#ffc21a' },
   pupazzo: { smooth: 0.8, tint: ['#f6f9ff', 0.8] },
   ghiaccio: { smooth: 0.8, tint: ['#a9d4f5', 0.6], lips: 'rgba(40,90,190,.6)', lids: 'rgba(40,120,220,.6)', iris: '#6fd0ff' },
+  piantone: { smooth: 0.3, pull: [[[61], 0.2, 0.01, 0.075], [[291], 0.2, -0.01, 0.075], [[17, 0], 0.2, 0, -0.03], [[55], 0.16, 0.01, -0.05], [[285], 0.16, -0.01, -0.05], [[70], 0.18, 0, 0.035], [[300], 0.18, 0, 0.035]] },
+  sorrisone: { pull: [[[61], 0.26, -0.085, -0.085], [[291], 0.26, 0.085, -0.085], [[205], 0.24, -0.01, -0.03], [[425], 0.24, 0.01, -0.03]], lens: [[[13, 14], 0.4, 0.3]] },
+  musone: { pull: [[[61], 0.24, 0.02, 0.1], [[291], 0.24, -0.02, 0.1], [[13, 14], 0.16, 0, -0.045]] },
+  arrabbiato: { tint: ['#e2543c', 0.42], pull: [[[55], 0.18, 0.02, 0.07], [[285], 0.18, -0.02, 0.07], [[70], 0.18, 0, -0.045], [[300], 0.18, 0, -0.045], [[61], 0.2, 0.01, 0.06], [[291], 0.2, -0.01, 0.06]] },
+  bebe: { smooth: 0.95, lens: [[[33, 133], 0.29, 0.42], [[263, 362], 0.29, 0.42], [[4, 1], 0.2, -0.36], [[13, 14], 0.26, -0.3], [[152], 0.36, -0.34], [[205, 50], 0.27, 0.3], [[425, 280], 0.27, 0.3]], blush: 0.5 },
+  glamour: { smooth: 0.9, makeup: true, blush: 0.2, lens: [[[33, 133], 0.26, 0.2], [[263, 362], 0.26, 0.2], [[4, 2], 0.17, -0.16], [[13, 14], 0.25, 0.2], [[172, 136], 0.34, -0.2], [[397, 365], 0.34, -0.2]], contour: true },
+  nonno: { smooth: 0 }, nonna: { smooth: 0 },
   liscia: { smooth: 0.85 },
   trucco: { smooth: 0.7, makeup: true, lens: [[[33, 133], 0.24, 0.12], [[263, 362], 0.24, 0.12]] },
 };
@@ -43,10 +50,11 @@ function start() {
   if (gl && !gl.isContextLost()) return;
   box = canvas(16, 16); gl = box.getContext('webgl', { premultipliedAlpha: true, antialias: false });
   if (!gl) throw new Error('WebGL non disponibile');
-  warp = program('attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}', `precision highp float;varying vec2 v;uniform sampler2D img,mask;uniform vec4 lens[${MAX}];uniform float smoothK,texel;uniform vec4 stretch,axis,tint;uniform vec3 skin;
+  warp = program('attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}', `precision highp float;varying vec2 v;uniform sampler2D img,mask;uniform vec4 lens[${MAX}];uniform float smoothK,texel;uniform vec4 stretch,axis,tint,push[${MAX}];uniform vec2 pull[${MAX}];uniform vec3 skin;
     vec3 hue(vec3 c){return c/(c.r+c.g+c.b+.02);}
     void main(){
       vec2 p=v;
+for(int i=0;i<${MAX};i++){vec4 l=push[i];if(l.z>0.){float q=length(p-l.xy)/l.z;if(q<1.)p-=pull[i]*(1.-q*q)*(1.-q*q);}}
 vec2 p2=p;float mir=0.;if(axis.z*axis.z+axis.w*axis.w>0.){float s=dot(p-axis.xy,axis.zw);if(s>0.){p2=p-2.*s*axis.zw;mir=1.-smoothstep(.27,.36,length(p-axis.xy));}}
       if(stretch.x!=0.||stretch.y!=0.){vec2 d=p-vec2(.5);float q=dot(d,d)/(.40*.40);if(q<1.)p=.5+d*(1.-stretch.xy*(1.-q));}
       for(int i=0;i<${MAX};i++){vec4 l=lens[i];if(l.z>0.){vec2 d=p-l.xy;float q=dot(d,d)/(l.z*l.z);if(q<1.){p=l.xy+d*(1.-l.w*(1.-q));}}}
@@ -89,6 +97,8 @@ export function reshape(g, pts, w, id, still) {
   const f = WARPS[id]; start();
   const xs = OVAL.map((i) => pts[i].x), ys = OVAL.map((i) => pts[i].y), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, side = w * 2.6;
   if (f.mouths) return mouths(g, pts, w);
+  if (f.contour) contour(g, pts, w);
+  if (f.blush) blush(g, pts, w, f.blush);
   if (f.makeup) makeup(g, pts, w);
   const src = crop(g, cx, cy, side, still ? 1600 : 520), n = src.width, u = (p) => [(p.x - cx) / side + 0.5, (p.y - cy) / side + 0.5];
   begin(warp, n, n); const used = [texture(0, src)];
@@ -103,6 +113,9 @@ export function reshape(g, pts, w, id, still) {
   gl.uniform4f(gl.getUniformLocation(warp, 'axis'), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ((b[1] - a[1]) / n1) * k1, (-(b[0] - a[0]) / n1) * k1);
   gl.uniform4f(gl.getUniformLocation(warp, 'stretch'), ...(f.stretch || [0, 0]), 0, 0);
   gl.uniform4f(gl.getUniformLocation(warp, 'tint'), ...(f.tint ? [...rgb(f.tint[0]), f.tint[1]] : [0, 0, 0, 0])); gl.uniform3f(gl.getUniformLocation(warp, 'skin'), ...(f.tint ? average(src) : [0, 0, 0]));
+  const push = new Float32Array(MAX * 4), pull = new Float32Array(MAX * 2), tilt = Math.atan2(pts[263].y - pts[33].y, pts[263].x - pts[33].x);
+  (f.pull || []).forEach(([ids, r, dx, dy], i) => { const c = ids.map((j) => u(pts[j])); push.set([c.reduce((z, q1) => z + q1[0], 0) / c.length, c.reduce((z, q1) => z + q1[1], 0) / c.length, r / 2.6, 0], i * 4); pull.set([(dx * Math.cos(tilt) - dy * Math.sin(tilt)) / 2.6, (dx * Math.sin(tilt) + dy * Math.cos(tilt)) / 2.6], i * 2); });
+  gl.uniform4fv(gl.getUniformLocation(warp, 'push'), push); gl.uniform2fv(gl.getUniformLocation(warp, 'pull'), pull);
   const lens = new Float32Array(MAX * 4);
   (f.lens || []).forEach(([ids, r, k], i) => { const c = ids.map((j) => u(pts[j])); lens.set([c.reduce((a, b) => a + b[0], 0) / c.length, c.reduce((a, b) => a + b[1], 0) / c.length, r / 2.6, k], i * 4); });
   gl.uniform4fv(gl.getUniformLocation(warp, 'lens'), lens);
@@ -132,6 +145,17 @@ function paint(g, pts, w, f) {
   g.restore();
 }
 
+function blush(g, pts, w, k) {
+  g.save(); g.globalCompositeOperation = 'multiply'; for (const i of [50, 280]) { const p = pts[i], q = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, w * 0.17); q.addColorStop(0, `rgba(255,110,120,${k})`); q.addColorStop(1, 'rgba(255,110,120,0)'); g.fillStyle = q; g.beginPath(); g.arc(p.x, p.y, w * 0.17, 0, 7); g.fill(); } g.restore();
+}
+// Ombre sotto gli zigomi e luce su naso, zigomi e arco di Cupido
+function contour(g, pts, w) {
+  g.save(); g.lineCap = 'round'; const line = (ids, c, k, b, op) => { g.globalCompositeOperation = op; g.filter = `blur(${w * b}px)`; g.strokeStyle = c; g.lineWidth = w * k; g.beginPath(); ids.forEach((i, j) => g[j ? 'lineTo' : 'moveTo'](pts[i].x, pts[i].y)); g.stroke(); };
+  for (const s of [[123, 147, 187], [352, 376, 411], [21, 54, 103], [251, 284, 332], [136, 149, 176], [365, 378, 400]]) line(s, 'rgba(120,70,45,.5)', 0.05, 0.03, 'multiply');
+  for (const s of [[193, 236, 198], [417, 456, 420]]) line(s, 'rgba(120,70,45,.4)', 0.02, 0.012, 'multiply');
+  for (const s of [[168, 197, 5, 4], [117, 118, 101], [346, 347, 330], [37, 0, 267], [151, 9]]) line(s, 'rgba(255,240,220,.5)', 0.03, 0.016, 'soft-light');
+  g.restore();
+}
 function makeup(g, pts, w) {
   g.save(); g.lineCap = g.lineJoin = 'round';
   const soft = (k) => { g.filter = `blur(${Math.max(0.3, w * k)}px)`; };
@@ -182,3 +206,6 @@ export function fall(g, W, H, id, faces, pic) {
   }
   g.restore();
 }
+
+// Attrezzi WebGL per gli altri file dei filtri
+export const tools = () => { start(); return { gl, program, texture, attribute, begin, crop, average, box }; };

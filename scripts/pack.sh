@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 P=${1:-win32}; OUT=${2:-dist}
 npx electron-packager . NookBooth --platform="$P" --arch=x64 --out="$OUT/build" --overwrite --asar --icon=icon.ico \
-  --ignore='^/(test|scripts|dist|\.github|README|LEGGIMI|icon\.ico|\.gitignore)' \
+  --ignore='^/(test|scripts|docs|dist|undefined|\.github|README|LEGGIMI|icon\.ico|\.gitignore)' \
   --app-copyright=NookLabs --win32metadata.CompanyName=NookLabs --win32metadata.FileDescription=NookBooth
 D="$OUT/build/NookBooth-$P-x64"
 cp "$D/resources/app.asar" "$OUT/app.asar"

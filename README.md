@@ -1,9 +1,111 @@
 # NookBooth
 
-Photobooth per Windows: foto, GIF, boomerang, video, sfondo verde, stampa 10x15 e QR per scaricare gli scatti. Comanda le reflex Canon e Nikon via USB con digiCamControl.
+Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, effetti sul viso, stampa 10x15 e QR per scaricare gli scatti. Si usa tutto con il dito, senza tastiera. Comanda le reflex Canon e Nikon via USB con digiCamControl.
 
-Scarica `NookBooth-Installa.exe` dall'ultima release e aprilo. Le istruzioni sono in `LEGGIMI.txt`.
+![Alcuni degli effetti](docs/effetti.jpg)
 
-Per pubblicare un aggiornamento: alza `version` in `package.json` e manda le modifiche su `main`. La release si crea da sola e il programma la propone a chi lo usa.
+## Come si installa
+
+1. Scarica `NookBooth-Installa.exe` dall'[ultima versione](../../releases/latest) e aprilo.
+2. Segui `LEGGIMI.txt` per collegare macchina fotografica e stampante.
+3. Da lì in poi si aggiorna da solo: quando esce una versione nuova compare il tasto giallo "Aggiorna". Impostazioni e scatti restano al loro posto.
+
+## Cosa sa fare
+
+- **Scatti:** foto singole e a più pose, GIF, boomerang, video con audio, scansione con la riga che scende.
+- **Effetti:** oltre 160, che seguono il viso dal vivo. Tutto gira sul PC, nessuna foto viene mandata fuori per gli effetti.
+- **Sfondo verde:** il telo si riconosce da solo, gli sfondi si scelgono con un tocco.
+- **Grafiche:** cornici, sfondi, scritte, colori e logo si cambiano modello per modello.
+- **Occasioni:** Natale, compleanni, matrimoni e altre, ognuna con il suo aspetto e la sua cartella.
+- **Consegna:** QR per il telefono e stampa.
+
+## Storia degli aggiornamenti
+
+La più recente è in alto.
+
+### 1.13.0 · 24 dicembre 2026
+- 84 effetti nuovi, più di 160 in tutto.
+- Trucchi dipinti che si muovono con il viso: tigre, leopardo, farfalla, teschio messicano, clown, panda e altri.
+- "Faccia su…": occhi e bocca finiscono su un'arancia, una patata, un toast, una pallina di Natale, la luna.
+- Personaggi nuovi: orsetto, volpe, maialino, leone, unicorno, sciatore, nonno, nonna, gamer.
+- Bocca e occhi che fanno cose: arcobaleno e fiamme quando si apre la bocca, laser, cuori, pianto.
+- Stili per tutta la foto: fumetto, matita, acquerello, pop art, VHS, neon, caleidoscopio e altri.
+- Nuova modalità "Scansione": una riga scende e ferma l'immagine, chi si muove si allunga e si storce.
+- Occhiali 2027 per Capodanno.
+- Questa pagina racconta tutti gli aggiornamenti.
+
+### 1.12.0 · 24 dicembre 2026
+- 19 filtri nuovi, fra cui specchio, zombi, vampiro, regina dei ghiacci e guanciotte.
+- Atmosfera su tutta l'immagine: neve, cuori, petali, coriandoli e stelle.
+
+### 1.11.1 · 24 dicembre 2026
+- Ombre più morbide sotto cappelli e accessori.
+
+### 1.11.0 · 24 dicembre 2026
+- Cappelli, occhiali, baffi e barbe rifatti in 3D, molto più realistici.
+- Primi filtri che cambiano il viso: occhioni, pelle liscia, scambio di facce, trucco da festa.
+- Nello sfondo verde si può scegliere "Nessuno sfondo".
+
+### 1.10.1 · 23 dicembre 2026
+- I pulsanti in basso a sinistra nelle impostazioni restano sempre visibili e su una riga.
+
+### 1.10.0 · 23 dicembre 2026
+- Schermo d'attesa con le foto della festa e la musica.
+- Riepilogo con i numeri dell'evento e video finale da scaricare con il QR.
+- Effetti divisi per parte del viso, in un menù.
+
+### 1.9.0 · 23 dicembre 2026
+- Primi effetti che seguono il viso, da scegliere per ogni occasione.
+
+### 1.8.0 · 23 dicembre 2026
+- Occasioni da creare e salvare, ognuna con il suo aspetto.
+- Lo stile della schermata iniziale vale per tutte le schermate.
+
+### 1.7.1 · 23 dicembre 2026
+- Suoni migliori per il conto, lo scatto e la musica finale.
+
+### 1.7.0 · 23 dicembre 2026
+- Schermata iniziale tutta modificabile, con l'anteprima.
+
+### 1.6.0 · 23 dicembre 2026
+- Voci registrate al posto di quella di Windows.
+- Le foto della scheda Scatti si aprono con un tocco.
+- Avvio di digiCamControl più affidabile dalla versione installata.
+
+### 1.5.8 e 1.5.9 · 23 dicembre 2026
+- Foto e scritte si centrano, dodici caratteri nuovi, il titolo si può togliere.
+- La ricerca degli aggiornamenti guarda anche l'elenco delle versioni.
+
+### 1.5.7 · 23 dicembre 2026
+- Colore delle scritte, voce prima dello scatto, suoni, icona sul desktop.
+
+### 1.5.5 e 1.5.6 · 23 dicembre 2026
+- Programma di installazione per Windows. Chi aveva la versione portatile la installa con un tocco.
+
+### 1.5.2, 1.5.3 e 1.5.4 · 23 dicembre 2026
+- Sfondo verde da scegliere con un tocco, con il colore del telo riconosciuto da solo.
+- Otto scene nuove per lo sfondo verde.
+- La stampa 100x148 torna, insieme al QR.
+
+### 1.5.0 e 1.5.1 · 23 dicembre 2026
+- Raccolta di 7 sfondi e 6 cornici.
+- Seconda riga e data si tolgono modello per modello.
+
+### 1.4.0 · 23 dicembre 2026
+- Ogni modello ha il suo sfondo, la sua cornice, il suo logo e il suo numero di foto.
+
+### 1.3.0 · 23 dicembre 2026
+- Nuove grafiche modificabili e consegna con il QR.
+
+### 1.2.1, 1.2.2, 1.2.3, 1.2.4, 1.2.5 e 1.2.6 · 23 dicembre 2026
+- Collegamento alla macchina fotografica più affidabile, con il motivo scritto quando non riesce.
+- Stampa adattata alla carta vera della stampante, in particolare per le Canon SELPHY.
+
+### 1.2.0 · 23 dicembre 2026
+- Uso completo solo con il dito: tastiera a schermo, "Esci" sempre visibile, chiusura del programma.
+
+## Per chi sviluppa
+
+Per pubblicare un aggiornamento: aggiungi la versione alla storia qui sopra, alza `version` in `package.json` e manda le modifiche su `main`. La release si crea da sola, con le novità prese da questa pagina, e il programma la propone a chi lo usa.
 
 NookLabs

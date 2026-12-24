@@ -152,7 +152,7 @@ addEventListener('click', (e) => {
   forced = null;
 }, true);
 const btn = (text, fn, cls = '') => el('button', { textContent: text, className: cls, onclick: fn });
-const MODES = { photo: 'Foto', gif: 'GIF', boomerang: 'Boomerang', video: 'Video' };
+const MODES = { photo: 'Foto', gif: 'GIF', boomerang: 'Boomerang', video: 'Video', scan: 'Scansione' };
 
 function applyTheme() {
   const s = document.documentElement.style;
@@ -285,7 +285,7 @@ async function pickEffects(id) {
     };
     const fill = () => {
       strip.replaceChildren(...['', ...fxAllowed().filter((k) => EFFECTS[k].s === part)].map((k) => {
-        const b = el('button', { ariaLabel: k ? EFFECTS[k].n : 'Niente', onclick: () => { fxNow = k ? fxToggle(fxNow, k) : fxNow.filter((x) => x !== '*' && EFFECTS[x].s !== part); list.hidden = true; mark(); } }, ...(k ? [effectIcon(k), ...(part === 'viso' || part === 'aria' ? [el('span', { textContent: EFFECTS[k].n })] : [])] : [el('b', { textContent: '✕' }), el('span', { textContent: 'Niente' })]));
+        const b = el('button', { ariaLabel: k ? EFFECTS[k].n : 'Niente', onclick: () => { fxNow = k ? fxToggle(fxNow, k) : fxNow.filter((x) => x !== '*' && EFFECTS[x].s !== part); list.hidden = true; mark(); if (k && fxNow.includes(k) && EFFECTS[k].h) toast(EFFECTS[k].h, 2500); } }, ...(k ? [effectIcon(k), ...(['viso', 'tipo', 'trucco', 'oggetto', 'stile', 'aria'].includes(part) ? [el('span', { textContent: EFFECTS[k].n })] : [])] : [el('b', { textContent: '✕' }), el('span', { textContent: 'Niente' })]));
         b.dataset.k = k; return b;
       })); strip.scrollLeft = 0; mark();
     };
@@ -316,6 +316,7 @@ async function begin(mode) {
     await pickEffects(id);
     if (mode === 'photo') await photoFlow(id, layout);
     else if (mode === 'video') await videoFlow(id);
+    else if (mode === 'scan') await scanFlow(id);
     else await gifFlow(id, mode);
   } catch (e) {
     if (e === STOP || id !== run) return;
@@ -357,6 +358,27 @@ async function photoFlow(id, layout) {
   frozen = false;
   show('solid', el('h2', { textContent: 'Preparo la tua foto…' }));
   await review(id, { mode: 'photo', layout, shots, filter: 'nessuno' });
+}
+
+// Scansione: una riga scende e ferma l'immagine man mano che passa, chi si muove si allunga e si storce
+async function scanFlow(id) {
+  const W = 1500, H = 1000, out = canvas(W, H), now = canvas(W, H), g = out.getContext('2d'), s = stage.getContext('2d'), LONG = 7000;
+  frozen = false;
+  show('shooting', el('div', { className: 'pill', textContent: 'Muoviti piano mentre scende la riga!' }));
+  await countdown(C.countdown, id, 'Muoviti insieme alla riga!', C.startText);
+  count.textContent = 'Via!'; frozen = true; let y = 0; const t0 = performance.now();
+  try {
+    while (y < H) {
+      await new Promise(requestAnimationFrame); check(id);
+      treat(live.src, 0, now); const t = performance.now() - t0, to = Math.min(H, Math.ceil((t / LONG) * H)); if (t > 700) count.hidden = true;
+      if (to > y) { g.drawImage(now, 0, y, W, to - y, 0, y, W, to - y); y = to; }
+      const k = stage.width / W, q = stage.height / H; s.drawImage(now, 0, 0, stage.width, stage.height); if (y) s.drawImage(out, 0, 0, W, y, 0, 0, stage.width, y * q);
+      s.save(); s.shadowColor = '#35d6ff'; s.shadowBlur = 30 * k; s.fillStyle = '#dff8ff'; s.fillRect(0, y * q - 3 * q, stage.width, 6 * q); s.restore();
+    }
+    flash(); stage.getContext('2d').drawImage(out, 0, 0, stage.width, stage.height); await sleep(1300); check(id);
+  } finally { if (id === run) frozen = false; }
+  show('solid', el('h2', { textContent: 'Preparo la tua foto…' }));
+  await review(id, { mode: 'photo', layout: 'singola', shots: [out], filter: 'nessuno' });
 }
 
 const GW = 600, GH = 400;
