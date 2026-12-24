@@ -1,7 +1,7 @@
 // Effetti che seguono il viso. Il viso si trova sul PC con MediaPipe (ui/viso, licenza Apache 2.0): nessuna immagine esce dal photobooth.
 // Gli oggetti sono immagini 3D in ui/effetti, fatte apposta per NookBooth (scripts/effetti). PICS dice dove vanno: centro e misura rispetto al punto fra gli occhi, in larghezze del viso.
 import { PICS } from './effetti-misure.js';
-import { reshape, swapFaces, WARPS } from './filtri.js';
+import { reshape, swapFaces, WARPS, fall, FALLS } from './filtri.js';
 
 // n: nome, s: parte del viso, t: temi, p: pezzi (se diversi dal nome), i: simbolo per i filtri che cambiano il viso
 export const EFFECTS = {
@@ -19,6 +19,31 @@ export const EFFECTS = {
   scambio: { n: 'Scambio di facce', s: 'viso', t: ['compleanno', 'festa', 'capodanno', 'matrimonio'], i: '🔄' },
   liscia: { n: 'Pelle liscia', s: 'viso', t: ['matrimonio', 'amore', 'laurea'], i: '✨' },
   trucco: { n: 'Trucco da festa', s: 'viso', t: ['matrimonio', 'amore', 'capodanno'], i: '💄' },
+  testina: { n: 'Faccino', s: 'viso', t: ['compleanno', 'festa'], i: '🐣' },
+  boccuccia: { n: 'Boccuccia', s: 'viso', t: ['compleanno', 'festa', 'amore'], i: '😗' },
+  guanciotte: { n: 'Guanciotte', s: 'viso', t: ['compleanno', 'festa', 'battesimo'], i: '🐹' },
+  faccialunga: { n: 'Faccia lunga', s: 'viso', t: ['compleanno', 'festa'], i: '🐴' },
+  faccialarga: { n: 'Faccia larga', s: 'viso', t: ['compleanno', 'festa'], i: '🐸' },
+  specchio: { n: 'Specchio', s: 'viso', t: ['compleanno', 'festa'], i: '🌗' },
+  specchio2: { n: 'Specchio 2', s: 'viso', t: ['compleanno', 'festa'], i: '🌓' },
+  boccocchi: { n: 'Tre bocche', s: 'viso', t: ['halloween', 'festa', 'compleanno'], i: '😮' },
+  pupazzo: { n: 'Pupazzo di neve', s: 'viso', t: ['natale'], p: ['cilindro', 'carota', 'sciarpa'] },
+  ghiaccio: { n: 'Regina dei ghiacci', s: 'viso', t: ['natale', 'capodanno'], p: ['velo', 'stelline'] },
+  vampiretto: { n: 'Vampiro', s: 'viso', t: ['halloween'], p: ['vampiro'], i: '🧛' },
+  zombi: { n: 'Zombi', s: 'viso', t: ['halloween'], i: '🧟' },
+  stregaverde: { n: 'Strega', s: 'viso', t: ['halloween'], p: ['strega'] },
+  diavoletto: { n: 'Diavoletto', s: 'viso', t: ['halloween', 'festa'], p: ['diavolo'] },
+  angioletto: { n: 'Angioletto', s: 'viso', t: ['natale', 'battesimo', 'amore'], p: ['aureola', 'stelline'], w: 'liscia' },
+  piratone: { n: 'Pirata', s: 'viso', t: ['festa', 'compleanno', 'halloween'], p: ['pirata', 'barbanera'] },
+  sposina: { n: 'Sposa', s: 'viso', t: ['matrimonio'], p: ['velo'], w: 'trucco' },
+  signore: { n: 'Gran signore', s: 'viso', t: ['matrimonio', 'capodanno'], p: ['cilindro', 'manubrio', 'papillon'] },
+  laureato: { n: 'Laureato', s: 'viso', t: ['laurea'], p: ['tocco', 'tondi', 'papillon'] },
+  // ---------- atmosfera ----------
+  nevicata: { n: 'Nevicata', s: 'aria', t: ['natale', 'capodanno'], i: '🌨️' },
+  cuoricini: { n: 'Cuori', s: 'aria', t: ['amore', 'matrimonio', 'compleanno'], p: ['cuore'] },
+  petali: { n: 'Petali di rosa', s: 'aria', t: ['amore', 'matrimonio', 'battesimo'], p: ['petalo'] },
+  coriandoli: { n: 'Coriandoli', s: 'aria', t: ['compleanno', 'capodanno', 'festa', 'laurea'], i: '🎊' },
+  stelledoro: { n: 'Stelle d\'oro', s: 'aria', t: ['natale', 'capodanno', 'festa'], p: ['stella'] },
   // ---------- testa ----------
   babbo: { n: 'Cappello di Babbo Natale', s: 'testa', t: ['natale'] },
   elfo: { n: 'Cappello da elfo', s: 'testa', t: ['natale'] },
@@ -74,7 +99,7 @@ export const EFFECTS = {
   guance: { n: 'Cuoricini sulle guance', s: 'guance', t: ['amore', 'compleanno', 'battesimo'] },
   stelline: { n: 'Stelline sulle guance', s: 'guance', t: ['capodanno', 'compleanno', 'festa', 'natale'] },
 };
-export const SLOTS = { viso: 'Filtri', testa: 'Testa', occhi: 'Occhi', naso: 'Naso', baffi: 'Baffi e barbe', bocca: 'Bocca', mento: 'Collo', guance: 'Guance' };
+export const SLOTS = { viso: 'Filtri', aria: 'Atmosfera', testa: 'Testa', occhi: 'Occhi', naso: 'Naso', baffi: 'Baffi e barbe', bocca: 'Bocca', mento: 'Collo', guance: 'Guance' };
 export const TOPICS = { natale: 'Natale', compleanno: 'Compleanno', matrimonio: 'Matrimonio', capodanno: 'Capodanno', halloween: 'Halloween', laurea: 'Laurea', battesimo: 'Battesimo', amore: 'Amore', festa: 'Festa' };
 export const byTopic = (...t) => Object.keys(EFFECTS).filter((k) => EFFECTS[k].t.some((x) => t.includes(x)));
 const ORDER = ['guance', 'mento', 'bocca', 'baffi', 'naso', 'occhi', 'testa'];
@@ -103,15 +128,16 @@ export function drawEffects(g, faces, W, H, choice, list, still) {
   const all = faces.map((l, i) => ({ m: measure(l.points, W, H), pts: l.points.map((p) => ({ x: p.x * W, y: p.y * H })), ids: choice.includes('*') ? surprise(list, l.id ?? i) : choice }));
   if (choice.includes('scambio')) swapFaces(g, all.map((f) => ({ pts: f.pts, w: f.m.w })), Faces.tris, still);
   for (const { m, pts, ids } of all) {
-    for (const id of ids) if (WARPS[id]) reshape(g, pts, m.w, id, still);
+    for (const id of ids) { const k = EFFECTS[id]?.w || id; if (WARPS[k]) reshape(g, pts, m.w, k, still); }
     const open = Math.hypot(pts[13].x - pts[14].x, pts[13].y - pts[14].y) / m.w;
-    const parts = [...new Set(ids.flatMap(pieces))].map((k) => [k, PART[k] || EFFECTS[k].s]).sort((a, b) => ORDER.indexOf(a[1]) - ORDER.indexOf(b[1]));
+    const parts = [...new Set(ids.filter((k) => !FALLS[k]).flatMap(pieces))].map((k) => [k, PART[k] || EFFECTS[k].s]).sort((a, b) => ORDER.indexOf(a[1]) - ORDER.indexOf(b[1]));
     for (const [k, s] of parts) {
       const im = pic(k), [x, y, w, h] = PICS[k]; if (!im.complete || !im.naturalWidth || (k === 'lingua' && open < 0.06)) continue; // la lingua esce quando si apre la bocca
       g.save(); g.translate(m.at[s][0], m.at[s][1]); g.rotate(m.a); g.scale(m.w * m.cos, m.w * m.h * (k === 'lingua' ? Math.min(1, 0.35 + open * 3.2) : 1));
       g.drawImage(im, x - w / 2, HOME[s] - y - h / 2, w, h); g.restore();
     }
   }
+  for (const id of choice) if (FALLS[id]) fall(g, W, H, id, all.map((f) => ({ x: f.pts[4].x, y: f.pts[4].y, w: f.m.w })), pic);
 }
 // Disegno per il pulsante: solo l'effetto, al centro
 export function effectIcon(id, size = 160) {

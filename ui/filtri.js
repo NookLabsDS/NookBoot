@@ -13,6 +13,20 @@ export const WARPS = {
   nasone: { lens: [[[4, 5], 0.34, 0.66]] },
   faccione: { lens: [[[4], 0.95, 0.5]] },
   alieno: { lens: [[[136, 150], 0.5, -0.42], [[365, 379], 0.5, -0.42], [[13, 14], 0.26, -0.45], [[10, 151], 0.7, 0.3], [[33, 133], 0.29, 0.55], [[263, 362], 0.29, 0.55]] },
+  testina: { lens: [[[4], 0.95, -0.45]] },
+  boccuccia: { lens: [[[13, 14], 0.46, -0.46], [[33, 133], 0.26, 0.4], [[263, 362], 0.26, 0.4]] },
+  guanciotte: { lens: [[[205], 0.4, 0.6], [[425], 0.4, 0.6]] },
+  faccialunga: { stretch: [-0.1, 0.42] },
+  faccialarga: { stretch: [0.45, -0.12] },
+  specchio: { mirror: 1 },
+  specchio2: { mirror: -1 },
+  boccocchi: { mouths: true },
+  vampiretto: { smooth: 0.5, tint: ['#e4e2ea', 0.62], lips: 'rgba(120,0,20,.75)', lids: 'rgba(70,20,40,.6)', iris: '#ff1a1a' },
+  zombi: { tint: ['#8fae78', 0.72], lips: 'rgba(60,60,40,.75)', sockets: 'rgba(35,20,40,.8)', iris: '#e8f0d8' },
+  stregaverde: { tint: ['#6fb04a', 0.74], lips: 'rgba(40,20,50,.8)', lids: 'rgba(90,30,120,.65)', lens: [[[4], 0.24, 0.3]] },
+  diavoletto: { tint: ['#d42a1c', 0.68], lips: 'rgba(60,0,0,.7)', lids: 'rgba(40,0,0,.6)', iris: '#ffc21a' },
+  pupazzo: { smooth: 0.8, tint: ['#f6f9ff', 0.8] },
+  ghiaccio: { smooth: 0.8, tint: ['#a9d4f5', 0.6], lips: 'rgba(40,90,190,.6)', lids: 'rgba(40,120,220,.6)', iris: '#6fd0ff' },
   liscia: { smooth: 0.85 },
   trucco: { smooth: 0.7, makeup: true, lens: [[[33, 133], 0.24, 0.12], [[263, 362], 0.24, 0.12]] },
 };
@@ -29,14 +43,18 @@ function start() {
   if (gl && !gl.isContextLost()) return;
   box = canvas(16, 16); gl = box.getContext('webgl', { premultipliedAlpha: true, antialias: false });
   if (!gl) throw new Error('WebGL non disponibile');
-  warp = program('attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}', `precision highp float;varying vec2 v;uniform sampler2D img,mask;uniform vec4 lens[${MAX}];uniform float smoothK,texel;
+  warp = program('attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}', `precision highp float;varying vec2 v;uniform sampler2D img,mask;uniform vec4 lens[${MAX}];uniform float smoothK,texel;uniform vec4 stretch,axis,tint;uniform vec3 skin;
+    vec3 hue(vec3 c){return c/(c.r+c.g+c.b+.02);}
     void main(){
       vec2 p=v;
+vec2 p2=p;float mir=0.;if(axis.z*axis.z+axis.w*axis.w>0.){float s=dot(p-axis.xy,axis.zw);if(s>0.){p2=p-2.*s*axis.zw;mir=1.-smoothstep(.27,.36,length(p-axis.xy));}}
+      if(stretch.x!=0.||stretch.y!=0.){vec2 d=p-vec2(.5);float q=dot(d,d)/(.40*.40);if(q<1.)p=.5+d*(1.-stretch.xy*(1.-q));}
       for(int i=0;i<${MAX};i++){vec4 l=lens[i];if(l.z>0.){vec2 d=p-l.xy;float q=dot(d,d)/(l.z*l.z);if(q<1.){p=l.xy+d*(1.-l.w*(1.-q));}}}
-      vec3 c=texture2D(img,p).rgb;
+      vec3 c=texture2D(img,p).rgb;if(mir>0.)c=mix(c,texture2D(img,p2).rgb,mir);
       if(smoothK>0.){float m=texture2D(mask,p).r*smoothK;if(m>.01){vec3 s=vec3(0.);float n=0.;
         for(int y=-3;y<=3;y++)for(int x=-3;x<=3;x++){vec3 t=texture2D(img,p+vec2(float(x),float(y))*texel).rgb;vec3 e=t-c;float w=exp(-dot(e,e)*55.-float(x*x+y*y)*.06);s+=t*w;n+=w;}
         s/=n;c=mix(c,s+(1.-s)*.03,m);}}
+      if(tint.a>0.){vec4 k=texture2D(mask,p);vec3 h=hue(c)-hue(skin);float m=clamp(max(k.r,k.g*exp(-dot(h,h)*320.)*smoothstep(.04,.2,c.r)),0.,1.)*tint.a;float l=dot(c,vec3(.3,.55,.15)),b=dot(skin,vec3(.3,.55,.15));vec3 t=tint.rgb*pow(clamp(l/max(b,.12),0.,1.6),.9);c=mix(c,min(t,1.),m);}
       vec2 e=abs(v-.5)*2.;gl_FragColor=vec4(c,1.)*(1.-smoothstep(.9,1.,max(e.x,e.y)));
     }`);
   swap = program('attribute vec2 p;attribute vec2 t;attribute float a;varying vec2 v;varying float k;void main(){v=t;k=a;gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.);}',
@@ -59,26 +77,59 @@ function crop(g, cx, cy, side, limit) {
   c.getContext('2d').drawImage(g.canvas, (cx - side / 2) * t.a + t.e, (cy - side / 2) * t.d + t.f, side * t.a, side * t.d, 0, 0, n, n);
   return c;
 }
+// Colore medio della pelle, da un quadratino al centro del viso
+function average(c) {
+  const s = canvas(8, 8), q = s.getContext('2d', { willReadFrequently: true }), k = c.width; q.drawImage(c, k * 0.4, k * 0.42, k * 0.2, k * 0.2, 0, 0, 8, 8);
+  const d = q.getImageData(0, 0, 8, 8).data, m = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) m[i % 4] += d[i] / 64 / 255; return m;
+}
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const path = (g, pts, ids) => { ids.forEach((k, i) => (i ? g.lineTo(pts[k].x, pts[k].y) : g.moveTo(pts[k].x, pts[k].y))); g.closePath(); };
 
 export function reshape(g, pts, w, id, still) {
   const f = WARPS[id]; start();
   const xs = OVAL.map((i) => pts[i].x), ys = OVAL.map((i) => pts[i].y), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, side = w * 2.6;
+  if (f.mouths) return mouths(g, pts, w);
   if (f.makeup) makeup(g, pts, w);
   const src = crop(g, cx, cy, side, still ? 1600 : 520), n = src.width, u = (p) => [(p.x - cx) / side + 0.5, (p.y - cy) / side + 0.5];
   begin(warp, n, n); const used = [texture(0, src)];
   gl.uniform1i(gl.getUniformLocation(warp, 'img'), 0); gl.uniform1i(gl.getUniformLocation(warp, 'mask'), 1);
   const m = canvas(192, 192), q = m.getContext('2d');
-  if (f.smooth) { // pelle sì, occhi e bocca no
+  if (f.smooth || f.tint) { // pelle sì, occhi e bocca no; il verde del disegno copre anche collo e orecchie
     q.fillStyle = '#000'; q.fillRect(0, 0, 192, 192); const s = pts.map((p) => { const [x, y] = u(p); return { x: x * 192, y: y * 192 }; });
-    q.filter = 'blur(4px)'; q.fillStyle = '#fff'; q.beginPath(); path(q, s, OVAL); q.fill(); q.filter = 'blur(1.5px)'; q.fillStyle = '#000'; for (const e of [...EYES, LIPS]) { q.beginPath(); path(q, s, e); q.fill(); }
+    if (f.tint) { q.filter = 'blur(6px)'; q.fillStyle = '#0f0'; q.beginPath(); q.ellipse(96, 104, 50, 72, 0, 0, 7); q.fill(); } q.filter = 'blur(4px)'; q.fillStyle = f.tint ? '#ff0' : '#fff'; q.beginPath(); path(q, s, OVAL); q.fill(); q.filter = 'blur(1.5px)'; q.fillStyle = '#000'; for (const e of [...EYES, LIPS]) { q.beginPath(); path(q, s, e); q.fill(); }
   }
   used.push(texture(1, m)); gl.uniform1f(gl.getUniformLocation(warp, 'smoothK'), f.smooth || 0); gl.uniform1f(gl.getUniformLocation(warp, 'texel'), 0.0032);
+  const a = u(pts[10]), b = u(pts[152]), n1 = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k1 = f.mirror || 0;
+  gl.uniform4f(gl.getUniformLocation(warp, 'axis'), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ((b[1] - a[1]) / n1) * k1, (-(b[0] - a[0]) / n1) * k1);
+  gl.uniform4f(gl.getUniformLocation(warp, 'stretch'), ...(f.stretch || [0, 0]), 0, 0);
+  gl.uniform4f(gl.getUniformLocation(warp, 'tint'), ...(f.tint ? [...rgb(f.tint[0]), f.tint[1]] : [0, 0, 0, 0])); gl.uniform3f(gl.getUniformLocation(warp, 'skin'), ...(f.tint ? average(src) : [0, 0, 0]));
   const lens = new Float32Array(MAX * 4);
   (f.lens || []).forEach(([ids, r, k], i) => { const c = ids.map((j) => u(pts[j])); lens.set([c.reduce((a, b) => a + b[0], 0) / c.length, c.reduce((a, b) => a + b[1], 0) / c.length, r / 2.6, k], i * 4); });
   gl.uniform4fv(gl.getUniformLocation(warp, 'lens'), lens);
   const off = attribute(warp, 'p', 2, [-1, -1, 1, -1, -1, 1, 1, 1]); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  g.drawImage(box, cx - side / 2, cy - side / 2, side, side); off(); used.forEach((t) => gl.deleteTexture(t));
+  g.drawImage(box, cx - side / 2, cy - side / 2, side, side); if (f.lips || f.iris) paint(g, pts, w, f); off(); used.forEach((t) => gl.deleteTexture(t));
+}
+
+// La bocca al posto degli occhi
+function mouths(g, pts, w) {
+  const m = [(pts[61].x + pts[291].x) / 2, (pts[13].y + pts[14].y) / 2], s = Math.max(w * 0.5, Math.hypot(pts[61].x - pts[291].x, pts[61].y - pts[291].y) * 1.3), c = crop(g, m[0], m[1], s, 700), n = c.width, q = c.getContext('2d');
+  q.globalCompositeOperation = 'destination-in'; q.setTransform(1, 0, 0, 0.62, 0, n * 0.19); const r = q.createRadialGradient(n / 2, n / 2, n * 0.3, n / 2, n / 2, n * 0.49); r.addColorStop(0, '#000'); r.addColorStop(1, 'transparent'); q.fillStyle = r; q.fillRect(0, -n, n, n * 3);
+  for (const [a, b] of [[33, 133], [263, 362]]) { const z = s * 0.82; g.drawImage(c, (pts[a].x + pts[b].x) / 2 - z / 2, (pts[a].y + pts[b].y) / 2 - z / 2, z, z); }
+}
+// Labbra, palpebre, occhiaie e occhi colorati per i personaggi
+function paint(g, pts, w, f) {
+  g.save(); g.globalCompositeOperation = 'multiply'; const soft = (k) => { g.filter = `blur(${Math.max(0.3, w * k)}px)`; }, mid = (a, b) => [(pts[a].x + pts[b].x) / 2, (pts[a].y + pts[b].y) / 2];
+  if (f.lips) { soft(0.007); g.fillStyle = f.lips; g.beginPath(); path(g, pts, LIPS); path(g, pts, MOUTH); g.fill('evenodd'); }
+  for (const [i, e] of EYES.entries()) {
+    const [x, y] = i ? mid(263, 362) : mid(33, 133);
+    if (f.sockets) { soft(0.03); g.fillStyle = f.sockets; g.beginPath(); g.ellipse(x, y + w * 0.02, w * 0.15, w * 0.1, 0, 0, 7); path(g, pts, e); g.fill('evenodd'); }
+    if (f.lids) { soft(0.018); g.fillStyle = f.lids; g.beginPath(); g.ellipse(x, y - w * 0.03, w * 0.13, w * 0.07, 0, 0, 7); path(g, pts, e); g.fill('evenodd'); }
+  }
+  if (f.iris && pts.length > 477) for (const [i, e] of EYES.entries()) { // l'iride si colora solo dentro l'occhio aperto
+    const c = pts[i ? 473 : 468], r = w * 0.043; g.save(); g.beginPath(); path(g, pts, e); g.clip(); g.filter = 'none'; g.globalCompositeOperation = 'source-over'; const q = g.createRadialGradient(c.x, c.y, r * 0.25, c.x, c.y, r); q.addColorStop(0, 'rgba(0,0,0,.9)'); q.addColorStop(0.32, 'rgba(0,0,0,.75)'); q.addColorStop(0.42, f.iris); q.addColorStop(0.85, f.iris); q.addColorStop(1, 'rgba(0,0,0,.0)');
+    g.globalAlpha = 0.85; g.fillStyle = q; g.beginPath(); g.arc(c.x, c.y, r, 0, 7); g.fill(); g.globalAlpha = 0.8; g.fillStyle = '#fff'; g.beginPath(); g.arc(c.x - r * 0.3, c.y - r * 0.35, r * 0.17, 0, 7); g.fill(); g.restore();
+  }
+  g.restore();
 }
 
 function makeup(g, pts, w) {
@@ -109,4 +160,25 @@ export function swapFaces(g, faces, tris, still) {
     const off = [attribute(swap, 'p', 2, P), attribute(swap, 't', 2, T), attribute(swap, 'a', 1, A)]; gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLES, 0, A.length);
     g.drawImage(box, to.cx - to.side / 2, to.cy - to.side / 2, to.side, to.side); off.forEach((f) => f()); gl.deleteTexture(tex);
   });
+}
+
+// ---------- cose che cadono davanti a tutti ----------
+const SNOW = [0, 1].map((k) => { const c = canvas(64, 64), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,.98)'); r.addColorStop(k ? 0.2 : 0.55, k ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.9)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return c; });
+const PAPER = ['#d4213d', '#e8b230', '#2a7fd4', '#2fa35a', '#e2e4ea', '#d64a9c'];
+export const FALLS = { nevicata: { n: 220, v: 0.13, size: 0.009, far: 0.03 }, cuoricini: { n: 26, v: 0.1, size: 0.035, far: 0.05, pic: ['cuore'], up: true }, petali: { n: 34, v: 0.12, size: 0.025, far: 0.035, pic: ['petalo'], turn: true }, coriandoli: { n: 170, v: 0.26, size: 0.013, far: 0.012, turn: true }, stelledoro: { n: 34, v: 0.12, size: 0.018, far: 0.03, pic: ['stella'], turn: true } };
+const rand = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+export function fall(g, W, H, id, faces, pic) {
+  const f = FALLS[id], t = performance.now() / 1000;
+  g.save();
+  for (let i = 0; i < f.n; i++) {
+    const near = rand(i, 1) ** 2.2, size = (f.size + f.far * near) * W, sp = f.v * (0.6 + rand(i, 2) * 0.5 + near * 0.7), y0 = (rand(i, 3) * 1.2 + t * sp) % 1.2, y = (f.up ? 1.1 - y0 : y0 - 0.1) * H, x = (((rand(i, 4) + Math.sin(t * (0.4 + rand(i, 5) * 0.6) + i) * 0.025) * 1.1) - 0.05) * W;
+    const face = faces.reduce((a, q) => Math.min(a, Math.hypot(x - q.x, (y - q.y) * 0.8) / q.w), 9); // i visi restano liberi
+    const a = Math.min(1, Math.max(0, (face - 0.5) * 3)) * (id === 'nevicata' ? 0.9 - near * 0.25 : 1); if (a < 0.02) continue;
+    const spin = t * (0.8 + rand(i, 6) * 1.8) + i, flip = f.turn ? Math.cos(spin * 1.3) : 1; g.save(); g.globalAlpha = a; g.translate(x, y);
+    if (f.pic) { const im = pic(f.pic[i % f.pic.length]); g.rotate(f.turn ? spin * 0.7 : Math.sin(spin * 0.6) * 0.25); g.scale(Math.max(0.18, Math.abs(flip)), 1); if (im.naturalWidth) g.drawImage(im, -size, -size, size * 2, size * 2); }
+    else if (id === 'coriandoli') { g.rotate(spin); g.scale(1, Math.max(0.12, Math.abs(flip))); g.fillStyle = PAPER[i % 6]; g.fillRect(-size / 2, -size * 0.32, size, size * 0.64); g.fillStyle = flip > 0 ? `rgba(255,255,255,${flip * 0.35})` : `rgba(0,0,0,${-flip * 0.35})`; g.fillRect(-size / 2, -size * 0.32, size, size * 0.64); }
+    else g.drawImage(SNOW[near > 0.45 ? 1 : 0], -size / 2, -size / 2, size, size);
+    g.restore();
+  }
+  g.restore();
 }

@@ -285,7 +285,7 @@ async function pickEffects(id) {
     };
     const fill = () => {
       strip.replaceChildren(...['', ...fxAllowed().filter((k) => EFFECTS[k].s === part)].map((k) => {
-        const b = el('button', { ariaLabel: k ? EFFECTS[k].n : 'Niente', onclick: () => { fxNow = k ? fxToggle(fxNow, k) : fxNow.filter((x) => x !== '*' && EFFECTS[x].s !== part); list.hidden = true; mark(); } }, ...(k ? [effectIcon(k), ...(part === 'viso' ? [el('span', { textContent: EFFECTS[k].n })] : [])] : [el('b', { textContent: '✕' }), el('span', { textContent: 'Niente' })]));
+        const b = el('button', { ariaLabel: k ? EFFECTS[k].n : 'Niente', onclick: () => { fxNow = k ? fxToggle(fxNow, k) : fxNow.filter((x) => x !== '*' && EFFECTS[x].s !== part); list.hidden = true; mark(); } }, ...(k ? [effectIcon(k), ...(part === 'viso' || part === 'aria' ? [el('span', { textContent: EFFECTS[k].n })] : [])] : [el('b', { textContent: '✕' }), el('span', { textContent: 'Niente' })]));
         b.dataset.k = k; return b;
       })); strip.scrollLeft = 0; mark();
     };
