@@ -11,13 +11,21 @@ export const THEMES = {
   luci: T('Luci', '#0f3d31', '#fff8e7', '#ffb84d', '#1f7a5c', 'Pacifico', 'luci'),
   capodanno: T('Capodanno', '#17132f', '#fff1cf', '#f0bf4a', '#ef6f8f', 'Berkshire', 'fuochi', 4),
   inverno: T('Inverno', '#dfeaf1', '#17364d', '#3f7fa6', '#7fb0cc', 'Playfair', 'fiocchi', 0),
-  festa: T('Festa', '#ffcf33', '#2b1a52', '#e8476a', '#2f9e8f', 'Bricolage', 'coriandoli', 8, true),
-  compleanno: T('Compleanno', '#3b2a7a', '#ffffff', '#ff6f91', '#2ec4b6', 'Fredoka', 'palloncini', 8, true),
+  festa: T('Festa', '#f8bd2f', '#2b1a52', '#d93a62', '#2f9e8f', 'Bricolage', 'coriandoli', 8, true),
+  compleanno: T('Compleanno', '#46287a', '#ffffff', '#ff7f8f', '#2ec4b6', 'Fredoka', 'palloncini', 8, true),
   matrimonio: T('Matrimonio', '#f6f1ea', '#4d4338', '#c98f86', '#7d9a7c', 'GreatVibes', 'fiori', 0),
-  halloween: T('Halloween', '#2b1440', '#fff0dc', '#ff8a1f', '#7b4bb0', 'Marker', 'halloween', 6),
-  laurea: T('Laurea', '#7a1420', '#fff6e0', '#e6b84c', '#2c2c2c', 'Cinzel', 'stelle', 4),
+  halloween: T('Halloween', '#2a1650', '#fff0dc', '#ff8a1f', '#7b4bb0', 'Marker', 'halloween', 6),
+  laurea: T('Laurea', '#6a1f2b', '#fff6e0', '#e6b84c', '#2c2c2c', 'Cinzel', 'stelle', 4),
   battesimo: T('Battesimo', '#dcebf5', '#2f4d66', '#7fb0d6', '#9dbb9a', 'Dancing', 'fiori', 0, true),
-  amore: T('Amore', '#b3203f', '#fff3f0', '#ff9db0', '#6d0f26', 'Sacramento', 'cuori', 6, true),
+  diciotto: T('Oro e nero', '#15120d', '#fff3d6', '#e3b04b', '#8f7a52', 'Bricolage', 'palloncini', 4),
+  anniversario: T('Anniversario', '#efe0c8', '#573a20', '#b5843c', '#8a9a78', 'GreatVibes', 'luci', 3),
+  comunione: T('Comunione', '#fbf6ea', '#5a4728', '#d3a94c', '#93a873', 'Dancing', 'fiori', 0),
+  nascita: T('Nascita', '#f7ecdd', '#4a4f6b', '#e98fa6', '#8fbfe0', 'Fredoka', 'nuvole', 8, true),
+  carnevale: T('Carnevale', '#6fcbd2', '#3b1452', '#d8357f', '#f0b429', 'Fredoka', 'coriandoli', 8, true),
+  pasqua: T('Pasqua', '#e2f1e0', '#35533d', '#e78aa9', '#6fa85c', 'Berkshire', 'uova', 6, true),
+  epifania: T('Epifania', '#20344e', '#fff2d8', '#f0a83a', '#8a5a34', 'Mountains', 'calze', 8, true),
+  estate: T('Estate', '#c4e9ee', '#0f4f5c', '#ef6a3c', '#1f7a4a', 'Pacifico', 'tropici', 6, true),
+  amore: T('Amore', '#9d0f24', '#fff3f0', '#ffb3c0', '#6d0f26', 'Sacramento', 'cuori', 6, true),
   notte: T('Notte', '#0b1730', '#ffffff', '#3cc199', '#3cc199', 'Bricolage', 'nessuna', 0),
   chiaro: T('Bianco', '#ffffff', '#1c1c1c', '#8a8a8a', '#8a8a8a', 'Playfair', 'nessuna', 0),
 };
@@ -232,6 +240,12 @@ export async function compose(layoutId, shots, base, filter = 'nessuno') {
   return { print: out, share: one };
 }
 
+// Sfondo di una festa usato come cornice: restano i bordi, il centro si apre sulla foto
+export function rim(g, im, W, H, open = 0.74) {
+  const c = canvas(W, H), o = c.getContext('2d'); cover(o, im, { x: 0, y: 0, w: W, h: H });
+  const r = o.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, '#000'); r.addColorStop(open, '#000'); r.addColorStop(1, 'transparent');
+  o.globalCompositeOperation = 'destination-out'; o.translate(W / 2, H / 2); o.scale(W * 0.53, H * 0.6); o.fillStyle = r; o.beginPath(); o.arc(0, 0, 1, 0, 7); o.fill(); g.drawImage(c, 0, 0);
+}
 // Decorazioni e scritte sopra le foto
 async function dress(g, W, H, c, box, full, shade) {
   if (full && box && !['bosco', 'maglione'].includes(c.decor)) {
@@ -239,6 +253,8 @@ async function dress(g, W, H, c, box, full, shade) {
     gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.62)');
     g.fillStyle = gr; g.fillRect(0, y, W, H - y);
   }
+  const edge = full && c.decor === 'nessuna' && stockItem(c.background || '')?.festa && (await image(assetUrl(c.background, W, H)));
+  if (edge) rim(g, edge, W, H);
   front(g, W, H, c, box, full);
   if (box) await caption(g, box, c, full || shade, H);
 }

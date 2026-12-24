@@ -4,6 +4,8 @@ Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, ef
 
 ![Alcuni degli effetti](docs/effetti.jpg)
 
+![Le schermate di alcune feste](docs/feste.jpg)
+
 ## Come si installa
 
 1. Scarica `NookBooth-Installa.exe` dall'[ultima versione](../../releases/latest) e aprilo.
@@ -22,6 +24,14 @@ Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, ef
 ## Storia degli aggiornamenti
 
 La più recente è in alto.
+
+### 1.15.0 · 24 dicembre 2026
+- Ogni schermata segue la festa: iniziale, attesa, scelta, posa, conto alla rovescia, risultato, scatti, saluto finale e pagina sul telefono.
+- 8 feste nuove: 18 anni, anniversario, comunione e cresima, nascita, Carnevale, Pasqua, Epifania, estate.
+- 30 immagini nuove: per ogni festa uno sfondo, che dal vivo diventa una cornice, e un luogo da mettere dietro alle persone.
+- Oggetti 3D di ogni festa negli angoli, sui pulsanti, accanto al conto e nelle attese.
+- Scritte e frasi a voce diverse per ogni festa, con le voci di Sara e Nicola.
+- Tutto si regola nella scheda "Schermate": festa, oggetti e decorazioni in posa.
 
 ### 1.14.0 · 24 dicembre 2026
 - Vestiti: 30 da provare, fra cui Babbo Natale, smoking, maglione natalizio, supereroe e paillettes. Il programma riconosce i vestiti veri e cambia solo quelli, con pieghe e ombre della foto.

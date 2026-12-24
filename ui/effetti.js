@@ -369,13 +369,16 @@ export function effectIcon(id, size = 160) {
   return c;
 }
 
+// Il motore sta nel pacchetto compresso: si apre una volta sola
+let engine = null;
+export const motore = () => (engine ||= (async () => { const r = await fetch(new URL('viso/motore.wasm.gz', import.meta.url)); return URL.createObjectURL(new Blob([await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()], { type: 'application/wasm' })); })().catch((e) => { engine = null; throw e; }));
 const NEAR = 0.35;
 export class Faces {
   constructor() { this.faces = []; this.next = 0; this.small = document.createElement('canvas'); }
   load() {
     return (this.ready ||= (async () => {
       const v = await import('./viso/vision.mjs'), here = (f) => new URL('viso/' + f, import.meta.url).href;
-      const net = await v.FaceLandmarker.createFromOptions({ wasmLoaderPath: here('motore.js'), wasmBinaryPath: here('motore.wasm') },
+      const net = await v.FaceLandmarker.createFromOptions({ wasmLoaderPath: here('motore.js'), wasmBinaryPath: await motore() },
         { baseOptions: { modelAssetPath: here('viso.task'), delegate: 'CPU' }, runningMode: 'IMAGE', numFaces: 6, minFaceDetectionConfidence: 0.45, minFacePresenceConfidence: 0.45 });
       const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').fillRect(0, 0, 64, 64);
       net.detect(c); // prova vera: se il PC non ce la fa si scopre qui e non durante lo scatto

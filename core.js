@@ -18,11 +18,13 @@ const FILTERS = ['cagnolino', 'gattino', 'coniglietto', 'rennina', 'santa', 'occ
 const FILTERS2 = ['testina', 'boccuccia', 'guanciotte', 'faccialunga', 'faccialarga', 'specchio', 'specchio2', 'boccocchi', 'pupazzo', 'ghiaccio', 'vampiretto', 'zombi', 'stregaverde', 'diavoletto', 'angioletto', 'piratone', 'sposina', 'signore', 'laureato', 'nevicata', 'cuoricini', 'petali', 'coriandoli', 'stelledoro'];
 const FILTERS3 = ['arcobaleno', 'drago', 'laser', 'innamorato', 'piantone', 'sorrisone', 'musone', 'arrabbiato', 'bebe', 'glamour', 'nonno', 'nonna', 'orsetto', 'volpina', 'topino', 'maialino', 'leoncino', 'unicornino', 'sciatore', 'messicano', 'gamer', 'trtigre', 'trleopardo', 'trfarfalla', 'trteschio', 'trclown', 'trpanda', 'trzebra', 'trtricolore', 'trragnatela', 'trbrina', 'trglitter', 'trzucca', 'trcuciture', 'trmimo', 'trlentiggini', 'arancia', 'patata', 'biscotto', 'pallina', 'toast', 'girasole', 'avocado', 'luna', 'fumetto', 'matita', 'acquerello', 'popart', 'vhs', 'glitch', 'neon', 'termica', 'pixelato', 'caleidoscopio', 'meta', 'quattro', 'nove', 'bolla', 'onde', 'sogno', 'tridi', 'notturna', 'pellicola', 'scintille', 'vortice', 'fantasma', 'unicorno', 'orso', 'topo', 'volpe', 'maiale', 'leone', 'sombrero', 'vichingo', 'cuffie', 'farfalle', 'regalo', 'palladineve', 'astronauta', 'anno', 'sci', 'monocolo', 'musomaiale', 'luci'];
 const FILTERS4 = ['occhiazzurri', 'occhiverdi', 'occhiviola', 'occhidoro', 'quattrocchi', 'sottosopra', 'trcerbiatto', 'trsirena', 'trdorato', 'trmarmo', 'trrobot', 'trcranio', 'trgalassia', 'trmicetta', 'trmaschera', 'trinnamorata', 'v_babbo', 'v_elfo', 'v_renna', 'v_maglione', 'v_smoking', 'v_sposo', 'v_pizzo', 'v_principe', 'v_oro', 'v_argento', 'v_fucsia', 'v_marinaio', 'v_pirata', 'v_scheletro', 'v_supereroe', 'v_chef', 'v_dottore', 'v_azzurri', 'v_hawaii', 'v_jeans', 'v_pelle', 'v_scozzese', 'v_righe', 'v_leopardo', 'v_tigre', 'v_mucca', 'v_mimetica', 'v_arcobaleno', 'v_galassia', 'v_neon', 'c_biondo', 'c_platino', 'c_rame', 'c_rosso', 'c_rosa', 'c_viola', 'c_blu', 'c_turchese', 'c_verde', 'c_nero', 'c_argento', 'c_arcobaleno', 'panettone', 'ciambella', 'pizza', 'anguria', 'uovo', 'fragola', 'limone', 'formaggio', 'zuccona', 'cactus', 'pallone', 'basket', 'vetrata', 'banconota', 'raggix', 'ologramma', 'mosaico', 'giornale', 'manifesto', 'pioggia', 'sole70', 'ghiacciato', 'fuochi', 'bollicine', 'lucciole', 'palloncini', 'foglie', 'tiara', 'capodanno', 'afro', 'clownparrucca', 'mago', 'romano', 'faraone', 'bombetta', 'basco', 'rana', 'antenne', 'antennecuore', 'mucca', 'aviatore', 'tridocchi', 'sub', 'groucho', 'trombetta', 'leccalecca', 'ciuccio', 'cravatta', 'medaglia', 'hawaii', 'perle'];
+const SCENES = 'compleanno diciotto matrimonio anniversario amore laurea battesimo comunione nascita halloween carnevale pasqua epifania estate festa'.split(' ').flatMap((k) => [`f:stock:scene/${k}`, `f:stock:sfondi/${k}`]); // sfondi delle altre feste: agli ospiti si mostrano solo se accesi
 const DEFAULTS = {
   eventName: 'Buon Natale', eventSub: 'Natale 2026', titleOn: true, subOn: true, date: true,
   modes: { photo: true, gif: true, boomerang: true, video: true, scan: true },
   source: 'demo', dccPort: 5513, dccExe: '', dccMethod: 'auto', noAf: true, webcamId: '', micId: '', mirror: true,
   countdown: 5, nextCountdown: 3, videoSeconds: 10, reviewSeconds: 60, sounds: true, volume: 80, voice: true, voiceName: 'sara', cheeseText: 'Sorridi! Cheese!', cheeseAt: 3, startText: 'Guardate l\'obiettivo!', readyText: 'Che bella foto!', countSound: 'bip', shotSound: 'otturatore', readyMusic: 'jingle', filters: true, gallery: true, pin: '1234', osk: true,
+  festa: '', ornaments: true, liveDeco: true, // tema delle schermate: vuoto = segue il tema della grafica
   hello: true, helloText: '', helloFx: true, // saluto a chi si avvicina
   attract: true, attractAfter: 60, attractSecs: 6, attractPhotos: true, attractText: 'Tocca per iniziare', bgMusic: 'carillon', bgVol: 50, bgOwn: [], // schermo d'attesa
   fx: true, fxGuest: true, fxFixed: [], fxList: [...FILTERS, ...FILTERS2, ...FILTERS3, ...FILTERS4, 'babbo', 'elfo', 'renna', 'albero', 'aureola', 'corona', 'sole', 'tondi', 'neve', 'alberiocchi', 'stelleocchi', 'nasorosso', 'carota', 'barbababbo', 'folti', 'manubrio', 'sciarpa', 'stelline'], // effetti sul viso
@@ -34,7 +36,7 @@ const DEFAULTS = {
   homeTitle: '', homeTitleOn: true, homeFont: '', homeTitleSize: 100, homeBg: '', homeInk: '', homeBtn: '', homeBtnInk: '', homeBtnSize: 100, homeShape: 'morbidi',
   homeDecor: '', homeImage: '', homeShade: 62, homePos: 'basso', homeLogo: '', homeNames: {}, galleryText: '',
   logo: '', background: '', overlayL: '', overlayP: '',
-  chroma: false, keyMode: 'telo', keyAuto: true, bdGuest: true, bdFixed: 'bosco', bdOff: [], keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
+  chroma: false, keyMode: 'telo', keyAuto: true, bdGuest: true, bdFixed: 'bosco', bdOff: [...SCENES], keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
   printOn: true, printer: '', paper: '10x15', printV: 2, autoPrint: false, maxCopies: 3, zoom: 100,
   repo: 'NookLabsDS/NookBoot',
   shareOn: true, sharePort: 8095, shareIp: '', wifiName: '', wifiPass: '',
@@ -69,6 +71,10 @@ function loadCfg() {
   for (const [step, news] of [[3, FILTERS], [4, FILTERS2], [5, FILTERS3], [6, FILTERS4]]) if (cfg.look < step) {
     cfg.look = step; const add = (l) => (Array.isArray(l) ? [...l, ...news.filter((k) => !l.includes(k))] : l);
     cfg.fxList = add(cfg.fxList); cfg.occasions = (cfg.occasions || []).map((o) => (o.look?.fxList ? { ...o, look: { ...o.look, fxList: add(o.look.fxList) } } : o));
+  }
+  if (cfg.look < 7) { // 1.15.0: i nuovi sfondi non compaiono da soli in una festa che non è la loro
+    cfg.look = 7; const hide = (o) => ({ ...o, bdOff: [...new Set([...(o.bdOff || []), ...SCENES.filter((x) => !x.endsWith('/' + o.theme))])] });
+    cfg.bdOff = hide(cfg).bdOff; cfg.occasions = (cfg.occasions || []).map((o) => (o.look ? { ...o, look: hide(o.look) } : o));
   }
   if (!c.printV) cfg.paper = '10x15'; // dalla 1.2.3 la carta giusta si trova da sola
 }

@@ -2,6 +2,7 @@
 // vengono messi solo dove ci sono davvero, tenendo pieghe, luci e ombre della foto.
 export const CLOTHES = ['babbo', 'elfo', 'renna', 'maglione', 'smoking', 'sposo', 'principe', 'marinaio', 'pirata', 'scheletro', 'supereroe', 'chef', 'dottore', 'azzurri', 'hawaii', 'jeans', 'pelle', 'scozzese', 'righe', 'leopardo', 'tigre', 'mucca', 'mimetica', 'oro', 'argento', 'fucsia', 'arcobaleno', 'galassia', 'neon', 'pizzo'];
 export const HAIR = { biondo: '#e9c46a', platino: '#f1ebdd', rame: '#c4501a', rosso: '#d0101e', rosa: '#ff6fb5', viola: '#8b3fe0', blu: '#1f62ff', turchese: '#14c8c0', verde: '#22b455', nero: '#17161a', argento: '#b9c0cc', arcobaleno: '*' };
+import { motore } from './effetti.js';
 const sheets = {};
 export const clothPic = (k) => (sheets[k] ||= Object.assign(new Image(), { src: new URL(`vestiti/${k}.webp`, import.meta.url).href }));
 let net = null, ready = null, last = 0, took = 60, mask = null, bodies = [], tiny = null, look = null;
@@ -9,7 +10,7 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 export function loadBody() {
   return (ready ||= (async () => {
     const v = await import('./viso/vision.mjs'), here = (f) => new URL('viso/' + f, import.meta.url).href;
-    const n = await v.ImageSegmenter.createFromOptions({ wasmLoaderPath: here('motore.js'), wasmBinaryPath: here('motore.wasm') }, { baseOptions: { modelAssetPath: here('persona.tflite'), delegate: 'CPU' }, runningMode: 'IMAGE', outputCategoryMask: false, outputConfidenceMasks: true });
+    const n = await v.ImageSegmenter.createFromOptions({ wasmLoaderPath: here('motore.js'), wasmBinaryPath: await motore() }, { baseOptions: { modelAssetPath: here('persona.tflite'), delegate: 'CPU' }, runningMode: 'IMAGE', outputCategoryMask: false, outputConfidenceMasks: true });
     const c = canvas(64, 64); c.getContext('2d').fillRect(0, 0, 64, 64); n.segment(c).close(); net = n;
   })().catch((e) => { ready = null; throw e; }));
 }

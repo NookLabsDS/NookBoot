@@ -1,5 +1,6 @@
 // Conto, scatto e musiche sono registrati in suoni/ (vedi CREDITI.txt). Le frasi pronte sono registrate in voci/ (modello Kokoro, licenza Apache 2.0);
 // quelle scritte dall'operatore le legge la voce di Windows.
+import { FESTE, festaOf } from './feste.js';
 export const PHRASES = ['Sorridi! Cheese!', 'Dite cheese!', 'Sorridete!', 'Buon Natale!', 'Tutti insieme: auguri!', 'Fate una faccia buffa!', 'Mandate un bacio!'];
 export const COUNT = { campanelli: 'Campanelli', slitta: 'Sonagli della slitta', marimba: 'Marimba', timpani: 'Timpani', legno: 'Tic tac', bip: 'Bip', '': 'Nessuno' };
 export const SHOT = { otturatore: 'Macchina fotografica', raffica: 'Raffica di scatti', '': 'Nessuno' };
@@ -45,9 +46,11 @@ export const VOICES = { sara: 'Sara (naturale)', nicola: 'Nicola (naturale)' };
 const READY = { 'Sorridi! Cheese!': 'cheese', 'Dite cheese!': 'dite', 'Sorridete!': 'sorridete', 'Buon Natale!': 'natale', 'Tutti insieme: auguri!': 'auguri', 'Fate una faccia buffa!': 'buffa', 'Mandate un bacio!': 'bacio',
   'Guardate l\'obiettivo!': 'obiettivo', 'Che bella foto!': 'bella', 'Cambia posa!': 'posa', 'Pronti a muovervi!': 'muovervi', 'Pronti per il video!': 'video',
   'Ciao! Vieni a farti una foto!': 'ciao', 'Ciao! Che bello vederti!': 'vederti', 'Benvenuti! Facciamo una foto?': 'benvenuti' };
+const FEST = new Map(Object.entries(FESTE).flatMap(([k, f]) => (k === 'semplice' ? [] : [[f.ciao, `${k}-ciao`], [f.posa, `${k}-posa`]])));
+export const POSE = Object.entries(FESTE).filter(([k]) => k !== 'semplice').map(([, f]) => f.posa);
 export const HELLO = ['Ciao! Vieni a farti una foto!', 'Ciao! Che bello vederti!', 'Benvenuti! Facciamo una foto?'];
 const plain = (t) => t.toLowerCase().replace(/[^a-zà-ú]+/g, ' ').trim();
-const index = new Map(Object.entries(READY).map(([t, f]) => [plain(t), f]));
+const index = new Map([...FEST, ...Object.entries(READY)].map(([t, f]) => [plain(t), f]));
 export const recorded = (t) => index.get(plain(t));
 
 const voices = () => window.speechSynthesis?.getVoices() || [];
@@ -55,7 +58,7 @@ voices(); // la prima richiesta avvia il caricamento dell'elenco
 export const italians = () => voices().filter((v) => /^it/i.test(v.lang));
 // Per le frasi scritte a mano: la voce scelta, altrimenti una femminile (Elsa, Isabella) prima di Cosimo
 const windowsVoice = (c) => { const l = italians(); return l.find((v) => 'w:' + v.name === c.voiceName) || l.find((v) => /elsa|isabella/i.test(v.name)) || l[0] || voices()[0]; };
-export const phrase = (t, c) => { if (t !== '*') return t; const l = PHRASES.filter((p) => c?.xmas !== false || p !== 'Buon Natale!'); return l[Math.floor(Math.random() * l.length)]; };
+export const phrase = (t, c) => { if (t !== '*') return t; const l = [...PHRASES.filter((p) => c?.xmas !== false || p !== 'Buon Natale!'), festaOf(c || {}).posa]; return l[Math.floor(Math.random() * l.length)]; };
 
 let clip = null;
 const quiet = () => { clip?.pause(); clip = null; window.speechSynthesis?.cancel(); };

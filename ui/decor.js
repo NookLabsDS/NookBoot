@@ -2,7 +2,8 @@
 export const DECOR = {
   ghirlanda: 'Ghirlanda con palline', maglione: 'Maglione di Natale', bosco: 'Bosco innevato', luci: 'Fili di luci',
   fuochi: 'Fuochi d\'artificio', fiocchi: 'Fiocchi di neve', coriandoli: 'Coriandoli',
-  palloncini: 'Palloncini', cuori: 'Cuori', fiori: 'Fiori e foglie', stelle: 'Stelle dorate', halloween: 'Halloween', nessuna: 'Nessuna',
+  palloncini: 'Palloncini', cuori: 'Cuori', fiori: 'Fiori e foglie', stelle: 'Stelle dorate', halloween: 'Halloween',
+  nuvole: 'Nuvole e stelle', uova: 'Prato con le uova', calze: 'Calze appese', tropici: 'Foglie tropicali', nessuna: 'Nessuna',
 };
 
 export function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
@@ -208,8 +209,57 @@ function pumpkin(g, x, y, r, col) {
   g.fillStyle = '#2a1206'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x + s * r * 0.2, y - r * 0.08); g.lineTo(x + s * r * 0.58, y - r * 0.12); g.lineTo(x + s * r * 0.42, y - r * 0.42); g.fill(); }
   g.beginPath(); g.moveTo(x - r * 0.62, y + r * 0.12); g.lineTo(x - r * 0.36, y + r * 0.22); g.lineTo(x - r * 0.24, y + r * 0.1); g.lineTo(x, y + r * 0.26); g.lineTo(x + r * 0.24, y + r * 0.1); g.lineTo(x + r * 0.36, y + r * 0.22); g.lineTo(x + r * 0.62, y + r * 0.12); g.quadraticCurveTo(x, y + r * 0.86, x - r * 0.62, y + r * 0.12); g.fill();
 }
+// Nuvola con il fondo piatto; s = mezza larghezza
+function cloud(g, x, y, s) { g.beginPath(); for (const [a, b, r] of [[-0.55, 0, 0.32], [-0.18, -0.24, 0.42], [0.28, -0.14, 0.38], [0.62, 0.03, 0.29]]) { g.moveTo(x + (a + r) * s, y + b * s); g.arc(x + a * s, y + b * s, r * s, 0, TAU); } g.rect(x - 0.6 * s, y - 0.1 * s, 1.25 * s, 0.42 * s); g.fill(); }
+function skies(g, W, H, u, c, bottom) {
+  const n = Math.max(3, Math.round(W / (230 * u))), q = rng(12);
+  for (let i = 0; i <= n; i++) { // nuvole e stelle appese a un filo
+    const x = (i / n) * W, l = (45 + q() * 110) * u; g.strokeStyle = mix(c.ink, c.bg, 0.6); g.lineWidth = 2.4 * u; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, l); g.stroke();
+    if (i % 2) { g.fillStyle = shine(g, x, l + 22 * u, 24 * u, i % 4 === 1 ? c.accent : '#f3c969'); star(g, x, l + 22 * u, 24 * u, q() * 0.4 - 0.2); } else { g.fillStyle = '#ffffff'; cloud(g, x, l + 26 * u, 62 * u); }
+  }
+  if (bottom) for (const [x, y, s, a] of [[0.02, 0.985, 190, 1], [0.13, 1.0, 130, 0.85], [0.98, 0.985, 200, 1], [0.87, 1.0, 135, 0.85]]) { g.globalAlpha = a; g.fillStyle = '#ffffff'; cloud(g, x * W, y * H, s * u); g.globalAlpha = 1; }
+}
+function egg(g, x, y, r, col, a, k) {
+  g.save(); g.translate(x, y); g.rotate(a); const p = new Path2D(); p.moveTo(0, -r * 1.28); p.bezierCurveTo(r * 0.72, -r * 1.28, r * 1.02, -r * 0.1, r * 0.98, r * 0.2); p.bezierCurveTo(r * 0.94, r * 1.24, -r * 0.94, r * 1.24, -r * 0.98, r * 0.2); p.bezierCurveTo(-r * 1.02, -r * 0.1, -r * 0.72, -r * 1.28, 0, -r * 1.28);
+  g.fillStyle = shine(g, 0, 0, r * 1.25, col); g.fill(p); g.clip(p); g.strokeStyle = g.fillStyle = 'rgba(255,255,255,.88)'; g.lineWidth = r * 0.11;
+  for (const y0 of [-0.42, 0.44]) { g.beginPath(); for (let i = 0; i <= 12; i++) g.lineTo((-1.1 + i * 0.183) * r, (y0 + (i % 2 ? 0.11 : -0.11)) * r); if (k) g.stroke(); else for (let i = 0; i < 6; i++) dot(g, (-0.92 + i * 0.37) * r, y0 * r, r * 0.1); }
+  g.fillRect(-r * 1.1, -r * 0.05, r * 2.2, r * 0.1); g.restore();
+}
+function meadow(g, W, H, u, c) {
+  const q = rng(17), k = [c.accent, '#8fc6e8', '#f6cf5f', '#c3a5e4']; let j = 0;
+  for (const s of [1, -1]) for (const [x, r, a] of [[52, 46, -0.18], [150, 38, 0.2], [232, 28, -0.1]]) egg(g, s > 0 ? x * u : W - x * u, H - (r * 0.95 + 8) * u, r * u, k[j++ % 4], a * s, j % 2);
+  g.lineCap = 'round'; // l'erba è più alta ai lati, così la scritta resta libera
+  for (let i = 0; i < W / (5 * u); i++) { const x = q() * W, e = Math.min(x, W - x) / u, h = (e < 330 ? 52 - e * 0.09 : 20) * (0.6 + q() * 0.6) * u; g.strokeStyle = mix(c.deco, q() > 0.5 ? '#ffffff' : '#000000', q() * 0.3); g.lineWidth = (3 + q() * 3) * u; g.beginPath(); g.moveTo(x, H + 4 * u); g.quadraticCurveTo(x, H - h * 0.6, x + (q() - 0.5) * h * 0.8, H - h); g.stroke(); }
+}
+function stocking(g, x, y, s, col, w, a) {
+  g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = shine(g, 0, s * 0.7, s * 1.1, col); g.beginPath(); g.moveTo(-s * 0.3, 0); g.lineTo(s * 0.3, 0); g.lineTo(s * 0.32, s * 0.8); g.bezierCurveTo(s * 0.4, s * 0.95, s * 0.98, s * 0.9, s * 0.98, s * 1.2); g.bezierCurveTo(s * 0.98, s * 1.5, s * 0.3, s * 1.45, 0, s * 1.4); g.bezierCurveTo(-s * 0.36, s * 1.34, -s * 0.34, s * 1.05, -s * 0.3, s * 0.8); g.fill();
+  g.fillStyle = w; g.beginPath(); g.roundRect(-s * 0.4, -s * 0.12, s * 0.8, s * 0.32, s * 0.12); g.fill(); g.globalAlpha = 0.9; g.beginPath(); g.ellipse(s * 0.76, s * 1.2, s * 0.2, s * 0.24, 0, 0, TAU); g.fill(); star(g, 0, s * 0.55, s * 0.16, 0); g.restore();
+}
+function stockings(g, W, u, c) {
+  const n = Math.max(2, Math.round(W / (620 * u))), w = W / n, k = ['#b3202a', c.deco, '#2f7a4f', c.accent]; let j = 0;
+  for (let i = 0; i < n; i++) {
+    const p = line(i * w, 14 * u, (i + 1) * w, 14 * u, 40 * u, 10 * u); g.strokeStyle = mix(c.accent, '#000000', 0.25); g.lineWidth = 5 * u; g.beginPath(); p.forEach(([x, y], z) => (z ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+    for (const t of [0.14, 0.38, 0.62, 0.86]) { const [x, y] = p[Math.round(t * (p.length - 1))]; stocking(g, x, y + 8 * u, 46 * u, k[j++ % 4], '#fff4e2', (t - 0.5) * -0.25); }
+  }
+}
+function frond(g, x, y, a, l, u, col) { // foglia di palma
+  g.save(); g.translate(x, y); g.rotate(a); g.lineCap = 'round';
+  for (let i = 2; i <= 17; i++) for (const s of [-1, 1]) { const t = i / 17, z = l * 0.42 * Math.sin(Math.PI * Math.min(1, 0.18 + t * 0.78)); g.save(); g.translate(l * t, l * 0.16 * t * t); g.rotate(s * (0.95 - 0.45 * t) + 0.12); g.fillStyle = mix(col, s > 0 ? '#ffffff' : '#000000', 0.08 + 0.1 * (i % 2)); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(z * 0.5, -l * 0.03, z, 0); g.quadraticCurveTo(z * 0.5, l * 0.03, 0, 0); g.fill(); g.restore(); }
+  g.strokeStyle = mix(col, '#ffffff', 0.25); g.lineWidth = 5 * u; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.5, 0, l, l * 0.16); g.stroke(); g.restore();
+}
+function jungle(g, W, H, u, c, bottom) {
+  const w = mix(c.accent, '#ff5a4a', 0.55);
+  for (const [x, y, sx, sy] of [[0, 0, 1, 1], [W, 0, -1, 1], ...(bottom ? [[0, H, 1, -1], [W, H, -1, -1]] : [])]) {
+    g.save(); g.translate(x, y); g.scale(sx, sy); for (const [a, l] of [[0.05, 330], [1.45, 300], [0.42, 280], [1.05, 260], [0.75, 230]]) frond(g, 0, 0, a, l * u, u, c.deco);
+    flower(g, 58 * u, 52 * u, 46 * u, w, '#ffd75e'); flower(g, 128 * u, 24 * u, 28 * u, c.accent, '#c2453a'); flower(g, 24 * u, 128 * u, 26 * u, '#ffffff', c.accent); g.restore();
+  }
+}
 function others(g, W, H, u, c, bottom) {
   const d = c.decor;
+  if (d === 'nuvole') skies(g, W, H, u, c, bottom);
+  if (d === 'uova') { if (bottom) meadow(g, W, H, u, c); posy(g, 0, 0, 1, 1, u * 0.8, c); posy(g, W, 0, -1, 1, u * 0.8, c); }
+  if (d === 'calze') stockings(g, W, u, c);
+  if (d === 'tropici') jungle(g, W, H, u * 0.95, c, bottom);
   if (d === 'palloncini') { bunting(g, W, u, c); if (bottom) { balloons(g, 8 * u, H, 1, u, c, true); balloons(g, W - 8 * u, H, -1, u, c, true); } }
   if (d === 'cuori') hearts(g, W, H, u, c, 0.13);
   if (d === 'fiori') { posy(g, 0, 0, 1, 1, u, c); posy(g, W, 0, -1, 1, u, c); if (bottom) { posy(g, 0, H, 1, -1, u, c); posy(g, W, H, -1, -1, u, c); } }
@@ -263,7 +313,7 @@ export const onSnow = (c, box, H) => c.decor === 'bosco' && low(box, H);
 export function back(g, W, H, c, box) {
   const u = unit(W, H), d = c.decor, area = (W * H) / (u * u);
   g.save();
-  if (d === 'ghirlanda' || d === 'bosco' || d === 'luci' || d === 'fuochi' || d === 'halloween' || d === 'stelle' || d === 'palloncini') {
+  if (d === 'ghirlanda' || d === 'bosco' || d === 'luci' || d === 'fuochi' || d === 'halloween' || d === 'stelle' || d === 'palloncini' || d === 'calze' || d === 'tropici' || d === 'uova' || d === 'nuvole') {
     const s = g.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, Math.hypot(W, H) * 0.6);
     s.addColorStop(0, mix(c.bg, '#ffffff', 0.1)); s.addColorStop(1, mix(c.bg, '#000000', 0.22)); g.fillStyle = s; g.fillRect(0, 0, W, H);
   }
@@ -275,6 +325,9 @@ export function back(g, W, H, c, box) {
     scatter(g, W, H, u, area / (d === 'fuochi' ? 14000 : 6500), box, (x, y, s, q) => { g.save(); g.globalAlpha = d === 'fuochi' ? 0.55 : 0.95; g.translate(x, y); g.rotate(q() * 6); g.fillStyle = cols[(q() * 3) | 0]; if (q() > 0.7) dot(g, 0, 0, s / 3.4); else g.fillRect(-s / 2, -s / 5, s, s / 2.5); g.restore(); });
   }
   if (d === 'palloncini') { const k = [c.accent, c.ink, c.deco]; scatter(g, W, H, u, area / 11000, box, (x, y, s, q) => { g.globalAlpha = 0.55; g.fillStyle = k[(q() * 3) | 0]; dot(g, x, y, s / 4); }); }
+  if (d === 'calze') { g.fillStyle = c.accent; scatter(g, W, H, u, area / 9000, box, (x, y, s, q) => { g.globalAlpha = 0.25 + q() * 0.5; s > 18 * u ? star(g, x, y, s * 0.4, q()) : dot(g, x, y, s / 7); }); }
+  if (d === 'uova') { const k = [c.accent, c.deco, '#ffffff']; scatter(g, W, H, u, area / 15000, box, (x, y, s, q) => { g.globalAlpha = 0.35; g.fillStyle = k[(q() * 3) | 0]; dot(g, x, y, s / 4); }); }
+  if (d === 'nuvole') { g.fillStyle = '#ffffff'; scatter(g, W, H, u, area / 60000, box, (x, y, s, q) => { g.globalAlpha = 0.28 + q() * 0.2; cloud(g, x, y, s * 2.6); }); }
   if (d === 'cuori') scatter(g, W, H, u, area / 16000, box, (x, y, s, q) => { g.globalAlpha = 0.18 + q() * 0.25; g.fillStyle = c.accent; heart(g, x, y, s * 0.7, q() - 0.5); });
   if (d === 'stelle' || d === 'halloween') { g.fillStyle = d === 'stelle' ? c.accent : c.ink; scatter(g, W, H, u, area / 13000, box, (x, y, s, q) => { g.globalAlpha = 0.2 + q() * 0.4; if (d === 'stelle' && s > 17 * u) star(g, x, y, s * 0.5, q()); else dot(g, x, y, s / 7); }); }
   if (d === 'maglione') {

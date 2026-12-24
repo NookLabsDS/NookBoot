@@ -1,0 +1,333 @@
+{
+ "temi": {
+  "natale": "natale",
+  "maglione": "natale",
+  "bosco": "natale",
+  "luci": "natale",
+  "inverno": "natale",
+  "notte": "semplice",
+  "chiaro": "semplice"
+ },
+ "feste": {
+  "natale": {
+   "label": "Natale",
+   "pics": [
+    "feste/calza",
+    "feste/campana",
+    "effetti/pallina",
+    "effetti/panettone",
+    "effetti/biscotto"
+   ],
+   "ciao": "Buon Natale! Vieni a farti una foto!",
+   "posa": "Dite: Babbo Natale!",
+   "fermi": "Fermi come statuine!",
+   "preparo": "Gli elfi preparano la tua foto…",
+   "scelta": "Scegli il tuo regalo",
+   "sfondo": "Dove ti porta la slitta?",
+   "galleria": "I ricordi di questo Natale",
+   "vuoto": "Ancora nessun ricordo sotto l'albero",
+   "grazie": "Grazie e buon Natale!"
+  },
+  "capodanno": {
+   "label": "Capodanno",
+   "pics": [
+    "feste/calici",
+    "feste/pallonoro",
+    "effetti/trombetta",
+    "effetti/stella"
+   ],
+   "ciao": "Buon anno! Vieni a farti una foto!",
+   "posa": "Tutti insieme: buon anno!",
+   "fermi": "Fermi, arriva l'anno nuovo!",
+   "preparo": "Stappo la tua foto…",
+   "scelta": "Scegli il formato del brindisi",
+   "sfondo": "Dove brindi stasera?",
+   "galleria": "Gli scatti di Capodanno",
+   "vuoto": "Il primo scatto è tuo",
+   "grazie": "Grazie e buon anno!"
+  },
+  "epifania": {
+   "label": "Epifania",
+   "pics": [
+    "feste/calza",
+    "feste/scopa",
+    "effetti/biscotto",
+    "effetti/leccalecca"
+   ],
+   "ciao": "Ciao! La Befana ti ha visto, vieni a farti una foto!",
+   "posa": "Dite: carbone!",
+   "fermi": "Fermi, passa la Befana!",
+   "preparo": "La Befana riempie la calza…",
+   "scelta": "Cosa vuoi nella calza?",
+   "sfondo": "Dove vola la scopa?",
+   "galleria": "Le foto della Befana",
+   "vuoto": "La calza è ancora vuota",
+   "grazie": "Grazie e buona Epifania!"
+  },
+  "compleanno": {
+   "label": "Compleanno",
+   "pics": [
+    "feste/palloncino",
+    "feste/pacco",
+    "effetti/ciambella",
+    "effetti/leccalecca"
+   ],
+   "ciao": "Ciao! Oggi si festeggia, vieni a farti una foto!",
+   "posa": "Dite: tanti auguri!",
+   "fermi": "Fermi, si spengono le candeline!",
+   "preparo": "Incarto la tua foto…",
+   "scelta": "Scegli il tuo regalo",
+   "sfondo": "Dove si festeggia?",
+   "galleria": "Le foto del compleanno",
+   "vuoto": "Ancora nessun regalo qui",
+   "grazie": "Grazie, che bella festa!"
+  },
+  "diciotto": {
+   "label": "18 anni",
+   "pics": [
+    "feste/pallonoro",
+    "feste/calici",
+    "effetti/stella",
+    "feste/pacco"
+   ],
+   "ciao": "Ciao! Diciotto anni si festeggiano con una foto!",
+   "posa": "Tutti insieme: maggiorenni!",
+   "fermi": "Fermi, da veri adulti!",
+   "preparo": "Preparo la foto della festa…",
+   "scelta": "Scegli il tuo stile",
+   "sfondo": "Dove si fa festa?",
+   "galleria": "Le foto dei 18 anni",
+   "vuoto": "Il primo scatto è tuo",
+   "grazie": "Grazie, che serata!"
+  },
+  "matrimonio": {
+   "label": "Matrimonio",
+   "pics": [
+    "feste/anelli",
+    "effetti/rosa",
+    "feste/calici",
+    "feste/colomba"
+   ],
+   "ciao": "Benvenuti! Una foto per gli sposi?",
+   "posa": "Viva gli sposi!",
+   "fermi": "Fermi così, siete bellissimi!",
+   "preparo": "Preparo il vostro ricordo…",
+   "scelta": "Scegli il ricordo per gli sposi",
+   "sfondo": "Dove vi porta l'amore?",
+   "galleria": "L'album degli invitati",
+   "vuoto": "L'album aspetta la prima foto",
+   "grazie": "Grazie dagli sposi!"
+  },
+  "anniversario": {
+   "label": "Anniversario",
+   "pics": [
+    "feste/calici",
+    "feste/cuorelucido",
+    "feste/anelli",
+    "effetti/rosa"
+   ],
+   "ciao": "Ciao! Fate una foto insieme?",
+   "posa": "Cento di questi giorni!",
+   "fermi": "Fermi, come la prima volta!",
+   "preparo": "Preparo il vostro ricordo…",
+   "scelta": "Scegliete il vostro ricordo",
+   "sfondo": "Dove torniamo insieme?",
+   "galleria": "I ricordi di oggi",
+   "vuoto": "L'album aspetta la prima foto",
+   "grazie": "Grazie di essere qui!"
+  },
+  "amore": {
+   "label": "San Valentino",
+   "pics": [
+    "feste/cuorelucido",
+    "effetti/rosa",
+    "feste/orsetto",
+    "feste/anelli"
+   ],
+   "ciao": "Ciao! Vieni a farti una foto con chi ami!",
+   "posa": "Dite: ti amo!",
+   "fermi": "Fermi, un battito ancora!",
+   "preparo": "Il cuore batte, la foto arriva…",
+   "scelta": "Scegli il tuo messaggio d'amore",
+   "sfondo": "Dove scappate insieme?",
+   "galleria": "Foto piene d'amore",
+   "vuoto": "Qui manca il vostro amore",
+   "grazie": "Grazie, un bacio!"
+  },
+  "laurea": {
+   "label": "Laurea",
+   "pics": [
+    "feste/diploma",
+    "effetti/tocco",
+    "effetti/alloro",
+    "feste/calici"
+   ],
+   "ciao": "Ciao! Una foto per festeggiare la laurea?",
+   "posa": "Tutti insieme: congratulazioni!",
+   "fermi": "Fermi per la commissione!",
+   "preparo": "La commissione si riunisce…",
+   "scelta": "Scegli la tua tesi",
+   "sfondo": "In quale aula?",
+   "galleria": "L'annuario della festa",
+   "vuoto": "L'annuario aspetta la prima foto",
+   "grazie": "Grazie, 110 e lode!"
+  },
+  "battesimo": {
+   "label": "Battesimo",
+   "pics": [
+    "feste/colomba",
+    "feste/candela",
+    "feste/orsetto",
+    "effetti/stella"
+   ],
+   "ciao": "Benvenuti! Una foto per ricordare questo giorno?",
+   "posa": "Un sorriso dolce dolce!",
+   "fermi": "Fermi così, che dolcezza!",
+   "preparo": "Preparo un dolce ricordo…",
+   "scelta": "Scegli il tuo ricordo",
+   "sfondo": "Quale sfondo ti piace?",
+   "galleria": "I ricordi del battesimo",
+   "vuoto": "Il primo ricordo è il tuo",
+   "grazie": "Grazie di cuore!"
+  },
+  "comunione": {
+   "label": "Comunione e cresima",
+   "pics": [
+    "feste/candela",
+    "feste/colomba",
+    "effetti/girasole",
+    "effetti/stella"
+   ],
+   "ciao": "Benvenuti alla festa! Facciamo una foto?",
+   "posa": "Un bel sorriso, tutti insieme!",
+   "fermi": "Fermi così, siete splendidi!",
+   "preparo": "Preparo il tuo ricordo…",
+   "scelta": "Scegli il tuo ricordo",
+   "sfondo": "Quale sfondo ti piace?",
+   "galleria": "I ricordi di oggi",
+   "vuoto": "Il primo ricordo è il tuo",
+   "grazie": "Grazie di essere con noi!"
+  },
+  "nascita": {
+   "label": "Nascita",
+   "pics": [
+    "feste/paperella",
+    "feste/orsetto",
+    "effetti/ciuccio",
+    "feste/palloncino"
+   ],
+   "ciao": "Ciao! Una foto per il nuovo arrivo?",
+   "posa": "Fate ciao con la manina!",
+   "fermi": "Fermi, che il piccolo dorme!",
+   "preparo": "La cicogna porta la foto…",
+   "scelta": "Scegli il pensierino",
+   "sfondo": "Dove atterra la cicogna?",
+   "galleria": "L'album del nuovo arrivo",
+   "vuoto": "L'album aspetta la prima foto",
+   "grazie": "Grazie, a presto!"
+  },
+  "halloween": {
+   "label": "Halloween",
+   "pics": [
+    "effetti/zucca",
+    "feste/fantasma",
+    "effetti/strega",
+    "effetti/leccalecca"
+   ],
+   "ciao": "Benvenuti! Chi ha il coraggio di farsi una foto?",
+   "posa": "Dolcetto o scherzetto!",
+   "fermi": "Immobili come fantasmi!",
+   "preparo": "La pozione bolle…",
+   "scelta": "Scegli, se hai coraggio",
+   "sfondo": "Dove ti nascondi?",
+   "galleria": "Le foto più spaventose",
+   "vuoto": "Qui ci sono solo fantasmi",
+   "grazie": "Grazie, e attenti al buio!"
+  },
+  "carnevale": {
+   "label": "Carnevale",
+   "pics": [
+    "effetti/veneziana",
+    "effetti/trombetta",
+    "effetti/cilindro",
+    "effetti/ciambella"
+   ],
+   "ciao": "Ciao! Vieni a farti una foto in maschera!",
+   "posa": "A carnevale ogni scherzo vale!",
+   "fermi": "Giù la maschera, fermi!",
+   "preparo": "Lancio i coriandoli…",
+   "scelta": "Scegli il tuo scherzo",
+   "sfondo": "Dove sfila il carro?",
+   "galleria": "La sfilata delle foto",
+   "vuoto": "La sfilata comincia da te",
+   "grazie": "Grazie, viva il Carnevale!"
+  },
+  "pasqua": {
+   "label": "Pasqua",
+   "pics": [
+    "feste/uovopasqua",
+    "effetti/coniglio",
+    "feste/colomba",
+    "effetti/girasole"
+   ],
+   "ciao": "Buona Pasqua! Vieni a farti una foto!",
+   "posa": "Dite: cioccolato!",
+   "fermi": "Fermi, passa il coniglio!",
+   "preparo": "Apro l'uovo di Pasqua…",
+   "scelta": "Scegli la tua sorpresa",
+   "sfondo": "Dove cerchi le uova?",
+   "galleria": "Le sorprese di Pasqua",
+   "vuoto": "L'uovo è ancora chiuso",
+   "grazie": "Grazie e buona Pasqua!"
+  },
+  "estate": {
+   "label": "Estate",
+   "pics": [
+    "feste/pallaspiaggia",
+    "feste/stellamarina",
+    "effetti/anguria",
+    "effetti/limone"
+   ],
+   "ciao": "Ciao! Vieni a farti una foto al sole!",
+   "posa": "Dite: gelato!",
+   "fermi": "Fermi, arriva l'onda!",
+   "preparo": "Asciugo la foto al sole…",
+   "scelta": "Scegli la tua cartolina",
+   "sfondo": "Dove andiamo in vacanza?",
+   "galleria": "L'album delle vacanze",
+   "vuoto": "La spiaggia è ancora vuota",
+   "grazie": "Grazie, ci vediamo in spiaggia!"
+  },
+  "festa": {
+   "label": "Festa",
+   "pics": [
+    "feste/palloncino",
+    "effetti/pizza",
+    "effetti/ciambella",
+    "effetti/stella"
+   ],
+   "ciao": "Ciao! La festa è qui, vieni a farti una foto!",
+   "posa": "Su le mani, si balla!",
+   "fermi": "Fermi così!",
+   "preparo": "Alzo il volume, foto in arrivo…",
+   "scelta": "Scegli il formato",
+   "sfondo": "Dove si balla?",
+   "galleria": "Gli scatti della festa",
+   "vuoto": "La pista è ancora vuota",
+   "grazie": "Grazie, si balla!"
+  },
+  "semplice": {
+   "label": "Semplice",
+   "pics": [],
+   "ciao": "Ciao! Vieni a farti una foto!",
+   "posa": "Sorridete!",
+   "fermi": "Fermi così!",
+   "preparo": "Preparo la tua foto…",
+   "scelta": "Scegli il formato",
+   "sfondo": "Dove vuoi essere?",
+   "galleria": "Gli scatti della festa",
+   "vuoto": "Ancora nessuno scatto",
+   "grazie": "Grazie!"
+  }
+ }
+}

@@ -106,7 +106,7 @@ body.osk #toast,body:has(.fxs) #toast{bottom:auto;top:20px}
 #guest{position:fixed;inset:0;background:var(--bg);color:var(--ink);overflow:hidden}
 #stage{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #stage.mirror{transform:scaleX(-1)}
-#stage.fit{object-fit:contain;background:#000}
+#stage.fit{object-fit:contain;background:var(--bg)}
 #shade{position:absolute;inset:0;pointer-events:none}
 .home #shade{--full:calc(var(--sh)*.435);background:linear-gradient(0deg,var(--bg) 0,var(--bg) var(--full),transparent var(--sh))}
 .home.at-alto #shade{background:linear-gradient(180deg,var(--bg) 0,var(--bg) var(--full),transparent var(--sh))}
@@ -184,13 +184,22 @@ body.osk #peek{width:250px;margin-left:auto}
 .pad{display:grid;grid-template-columns:repeat(3,11vh);gap:1.4vh}.pad button{height:10vh;min-width:0;padding:0}
 @media (orientation:portrait){.review{grid-template-columns:1fr;grid-template-rows:minmax(0,1.2fr) auto;gap:2vh}.review .out{height:52vh}.review .out>*{max-height:52vh}.cards canvas,.cards img{height:22vh}#count{font-size:34vh}}
 [data-decor=bosco].home #screen,[data-decor=bosco].solid #screen{padding-bottom:9vh}
-@media (prefers-reduced-motion:reduce){#flash.on{animation:none}}
+@media (prefers-reduced-motion:reduce){.rain{display:none}#flash.on{animation:none}}
 
 .fonts .pick{width:300px;height:112px;display:grid;align-content:center;gap:4px;font-size:15px}.fonts b{font-size:36px;font-weight:700;line-height:56px;white-space:nowrap;overflow:hidden}.fontbtn{font-size:26px!important;min-width:240px;font-weight:700;line-height:1.2}
 
+/* tema della festa */
+.brand img{height:1.3em;vertical-align:-.3em;margin-left:.35em}
+.big .orn{height:1.7em;width:1.9em;object-fit:contain;vertical-align:-.5em;margin:-.4em .45em -.4em -.5em;filter:drop-shadow(0 .3vh .5vh rgba(0,0,0,.3))}
+.rain{position:absolute;inset:0;overflow:hidden;pointer-events:none}.rain img{position:absolute;top:0;height:var(--z);width:var(--z);object-fit:contain;animation:drop var(--k) linear var(--d) infinite}#screen .rain~*{position:relative}
+@keyframes drop{from{transform:translateY(-20vh) rotate(0)}to{transform:translateY(115vh) rotate(var(--r))}}
+#count .num{display:flex;align-items:center;justify-content:center;gap:20vw;font-family:var(--title),sans-serif;-webkit-text-stroke:1.6vh var(--accent);paint-order:stroke fill}#count .num img{height:24vh;width:24vh;object-fit:contain;filter:drop-shadow(0 1vh 2vh rgba(0,0,0,.45));animation:pop .5s cubic-bezier(.3,1.7,.5,1)}
+@keyframes pop{from{transform:scale(.2) rotate(-40deg)}to{transform:none}}
+#count.word,#count .say{font-family:var(--title),sans-serif}
+.shooting .pill:not(.rec),.fx .pill{background:var(--bg);color:var(--ink);box-shadow:0 0 0 .35vh var(--accent)}
 /* attesa */
 .wall,.slide,.wake{position:absolute;inset:0}.wake{background:none;width:100%;height:100%;border-radius:0}
-.attesa #screen{padding:0}.attesa #stage{visibility:hidden}.attesa:not(.vuota) #deco{display:none}.attesa:not(.vuota){background:#000}
+.attesa:not(.vuota) #deco{z-index:1}.attesa #exit{z-index:2}.attesa #screen{padding:0}.attesa #stage{visibility:hidden}.attesa:not(.vuota){background:#000}
 .slide{opacity:0;transition:opacity 1.1s ease;overflow:hidden}.slide.on{opacity:1}
 .slide img{position:absolute;inset:4vh 4vw;width:92vw;height:92vh;object-fit:contain;animation:drift var(--t) linear both}.slide.odd img{animation-direction:reverse}
 .slide .far{inset:-6vh -6vw;width:112vw;height:112vh;object-fit:cover;filter:blur(3.5vh) brightness(.5);animation:none}
