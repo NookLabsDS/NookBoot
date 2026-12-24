@@ -25,6 +25,9 @@ Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, ef
 
 La più recente è in alto.
 
+### 1.17.6 · 24 dicembre 2026
+- Anteprima della Canon schiarita da sola quando le impostazioni della macchina la rendono scura (tempi veloci o attesa del flash). Vale anche per GIF, boomerang e video. Si spegne con "Sistema la luce da sola" nella scheda "Fotocamera".
+
 ### 1.17.5 · 24 dicembre 2026
 - Sfondo verde automatico: il programma capisce da solo se dietro c'è il telo e misura colore, pieghe e ombre in ogni foto. Non c'è niente da regolare; volendo si torna a mano nella scheda "Sfondo verde".
 - Bordi più morbidi attorno alle persone, con e senza telo, e niente alone verde su capelli e vestiti.

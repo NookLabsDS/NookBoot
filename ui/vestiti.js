@@ -86,6 +86,7 @@ function watchCloth(m, now) {
   if (cloth && c.on !== cloth.on && ++doubt < 3) return; doubt = 0; cloth = c;
 }
 export const clothSeen = () => (cloth ? cloth.on && !!cloth.map : null);
+export const bodyMask = () => (performance.now() - heldAt < 1500 ? soft : null); // figura più recente, per misurare la luce sulla persona
 export const resetCloth = () => { cloth = null; held = null; };
 let held = null, heldAt = 0, heldStamp = null, soft = null;
 function cutLive(src, W, H, auto) {

@@ -5,9 +5,9 @@ import { rim, arrange, holes, THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS,
 import { FESTE, festaId, festaOf, ornaments, corners } from './feste.js';
 import { LOOK, READYMADE, snapshot } from './occasioni.js';
 import { EFFECTS, SLOTS, TOPICS, byTopic, drawEffects, effectIcon, Faces, speed } from './effetti.js';
-import { loadBody, bodyReady, cutout, liveSize, clothSeen, resetCloth } from './vestiti.js';
+import { loadBody, bodyReady, cutout, liveSize, clothSeen, resetCloth, bodyMask } from './vestiti.js';
 import { drawDemo, poses, studio } from './persone.js';
-import { fixLight } from './luce.js';
+import { fixLight, liftLive } from './luce.js';
 import { tools } from './filtri.js';
 import { GIFEncoder, quantize, applyPalette } from './vendor/gifenc.js';
 
@@ -29,7 +29,7 @@ let decoding = false;
 api.onFrame(async (buf) => {
   if (source !== 'dslr' || decoding) return;
   decoding = true;
-  try { const b = await createImageBitmap(new Blob([buf], { type: 'image/jpeg' })); if (live.src?.close) live.src.close(); live.src = b; live.stamp++; } catch {}
+  try { let b = await createImageBitmap(new Blob([buf], { type: 'image/jpeg' })); if (C.autoLight) b = await liftLive(b, bodyMask()); if (live.src?.close) live.src.close(); live.src = b; live.stamp++; } catch {}
   decoding = false;
 });
 function setStatus(s) { live.status = s; const e = $('#camStatus'); e.textContent = s.text; e.className = 'status ' + s.state; }
@@ -946,7 +946,7 @@ const TABS = {
       el('h1', { textContent: 'Prima volta', style: 'font-size:20px;margin-top:26px' }),
       el('ol', {}, ...['Installa digiCamControl e chiudi EOS Utility, che altrimenti tiene occupata la macchina.', 'Apri digiCamControl, vai in File, Settings, Webserver e attiva il server web e le azioni dal server web. Poi chiudilo e riaprilo.', 'Sulla Canon: ghiera su M, qualità JPG (non RAW), spegnimento automatico disattivato, obiettivo su MF dopo aver messo a fuoco.', 'Collega il cavo USB, accendi la macchina e premi Collega di nuovo.'].map((t) => el('li', { textContent: t }))),
       btn('Apri il sito di digiCamControl', () => api.openSite(), 'btn'));
-    parts.push(row('Sistema la luce da sola', tick2('autoLight'), 'Schiarisce le foto scure e toglie il giallo delle lampade. Quelle già giuste non cambiano. Vale per le foto, non per GIF e video.'), row('Accelerazione grafica', gpuPick(), gpuText()), row('Anteprima a specchio', tick2('mirror'), 'Solo sullo schermo: le foto restano dritte.'), row('Microfono per i video', select('micId', list('audioinput'))));
+    parts.push(row('Sistema la luce da sola', tick2('autoLight'), 'Schiarisce le foto scure e toglie il giallo delle lampade. Quelle già giuste non cambiano. Schiarisce anche l\'anteprima della Canon, e quindi GIF, boomerang e video.'), row('Accelerazione grafica', gpuPick(), gpuText()), row('Anteprima a specchio', tick2('mirror'), 'Solo sullo schermo: le foto restano dritte.'), row('Microfono per i video', select('micId', list('audioinput'))));
     return parts;
   }],
   schermata: ['Schermate', async () => [...head('Schermate', 'Quello che vedono gli ospiti. Colori, carattere, sfondo, decorazione e pulsanti valgono per tutte le schermate.'),
