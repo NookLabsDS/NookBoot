@@ -1,25 +1,49 @@
+![NookBooth: il photobooth per le tue feste](docs/copertina.jpg)
+
 # NookBooth
 
 Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, effetti sul viso, stampa 10x15 e QR per scaricare gli scatti. Si usa tutto con il dito, senza tastiera. Comanda le reflex Canon e Nikon via USB con digiCamControl.
 
+**[Scarica l'ultima versione](../../releases/latest)** · [Come si installa](#come-si-installa) · [Storia degli aggiornamenti](#storia-degli-aggiornamenti)
+
+## Una festa, il suo aspetto
+
+Natale, compleanni, matrimoni, lauree, Halloween e altre: cambiano sfondi, scritte, voci, musica e oggetti di ogni schermata. Ogni occasione ha la sua cartella di foto.
+
+![Le schermate di nove feste](docs/feste.jpg)
+
+## Portali dove vuoi
+
+Con il telo verde o senza, il programma ritaglia le persone da solo e le mette nel luogo scelto. Questi sono 12 dei 23 luoghi compresi; puoi aggiungere anche le tue immagini.
+
+![Dodici luoghi per lo sfondo verde](docs/luoghi.jpg)
+
+## Cornici pronte da stampare
+
+Cornici, sfondi, scritte, colori e logo si cambiano modello per modello: foto singola, strisce, quattro foto e altri.
+
+![Le sei cornici comprese](docs/cornici.jpg)
+
+## Effetti sul viso
+
+Sono oltre 270: seguono il viso, cambiano vestiti e capelli. Tutto gira sul PC, nessuna foto viene mandata fuori per gli effetti.
+
 ![Alcuni degli effetti](docs/effetti.jpg)
-
-![Le schermate di alcune feste](docs/feste.jpg)
-
-## Come si installa
-
-1. Scarica `NookBooth-Installa.exe` dall'[ultima versione](../../releases/latest) e aprilo.
-2. Segui `LEGGIMI.txt` per collegare macchina fotografica e stampante.
-3. Da lì in poi si aggiorna da solo: quando esce una versione nuova compare il tasto giallo "Aggiorna". Impostazioni e scatti restano al loro posto.
 
 ## Cosa sa fare
 
 - **Scatti:** foto singole e a più pose, GIF, boomerang, video con audio, scansione con la riga che scende.
-- **Effetti:** oltre 270: seguono il viso, cambiano vestiti e capelli. Tutto gira sul PC, nessuna foto viene mandata fuori per gli effetti.
-- **Sfondo verde:** si usa con il telo o senza, gli sfondi si scelgono con un tocco.
-- **Grafiche:** cornici, sfondi, scritte, colori e logo si cambiano modello per modello.
-- **Occasioni:** Natale, compleanni, matrimoni e altre, ognuna con il suo aspetto e la sua cartella.
-- **Consegna:** QR per il telefono e stampa.
+- **Luce:** le foto scure e l'anteprima della Canon si schiariscono da sole.
+- **Consegna:** QR per il telefono, galleria degli ospiti e stampa.
+- **Avvio:** si apre da solo quando si accende il PC.
+
+## Come si installa
+
+1. Scarica `NookBooth-Installa.exe` dall'[ultima versione](../../releases/latest) e aprilo.
+2. Segui [LEGGIMI.txt](LEGGIMI.txt) per collegare macchina fotografica e stampante.
+3. Da lì in poi si aggiorna da solo: quando esce una versione nuova compare il tasto giallo "Aggiorna". Impostazioni e scatti restano al loro posto.
+
+Le persone nelle immagini non sono reali: sono state create con Gemini, come gli sfondi, le cornici e i luoghi.
 
 ## Storia degli aggiornamenti
 
