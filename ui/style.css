@@ -156,8 +156,10 @@ body.osk #peek{width:250px;margin-left:auto}
 .cards.many canvas,.cards.many img{height:21vh}
 .cards.lots{gap:1.6vh}.cards.lots canvas,.cards.lots img{height:13vh;margin-bottom:.8vh}.cards.lots button{padding:.8vh;font-size:clamp(14px,2vh,22px);max-width:23vh}
 .review{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:4vw;width:100%;height:100%;align-items:center}
-.review .out{height:88vh;display:grid;place-items:center;min-width:0}
-.review .out>*{max-width:100%;max-height:88vh;min-height:0;box-shadow:0 1.4vh 5vh rgba(0,0,0,.4)}
+.review .left{min-width:0;display:grid;gap:1.4vh;justify-items:center}.redo{display:flex;flex-wrap:wrap;gap:1.6vh;align-items:center;justify-content:center;min-height:7.4vh;font-size:clamp(17px,2.4vh,28px)}.redo button:not(.link){min-height:48px;padding:1.2vh 2.6vh;border-radius:1.4vh;font-weight:700;font-size:inherit;background:none;color:inherit;box-shadow:inset 0 0 0 .3vh var(--ink)}.redo .link{opacity:.8}.redo button.sure{background:#b3392c;color:#fff;box-shadow:none}
+.review .big button:not(.sec),.review .doprint{outline:.3vh solid color-mix(in srgb,var(--btnink) 45%,transparent);outline-offset:-.3vh}
+.review .out{width:100%;height:80vh;display:grid;place-items:center;min-width:0}
+.review .out>*{max-width:100%;max-height:80vh;min-height:0;box-shadow:0 1.4vh 5vh rgba(0,0,0,.4)}
 .review .out img,.review .out video{width:100%;height:auto;object-fit:contain}
 .side{display:flex;flex-direction:column;gap:2.6vh;align-items:center;min-width:0}
 .filters{display:flex;flex-wrap:wrap;gap:1vh;justify-content:center}
@@ -182,7 +184,7 @@ body.osk #peek{width:250px;margin-left:auto}
 .gal button{background:none;padding:0;height:24vh}.gal img,.gal video{width:100%;height:100%;object-fit:contain}
 .pad button,.hold{touch-action:none}.hold{padding:1vh 4vh}
 .pad{display:grid;grid-template-columns:repeat(3,11vh);gap:1.4vh}.pad button{height:10vh;min-width:0;padding:0}
-@media (orientation:portrait){.review{grid-template-columns:1fr;grid-template-rows:minmax(0,1.2fr) auto;gap:2vh}.review .out{height:52vh}.review .out>*{max-height:52vh}.cards canvas,.cards img{height:22vh}#count{font-size:34vh}}
+@media (orientation:portrait){.review{grid-template-columns:1fr;grid-template-rows:minmax(0,1.2fr) auto;gap:2vh}.review .out{height:46vh}.review .out>*{max-height:46vh}.cards canvas,.cards img{height:22vh}#count{font-size:34vh}}
 [data-decor=bosco].home #screen,[data-decor=bosco].solid #screen{padding-bottom:9vh}
 @media (prefers-reduced-motion:reduce){.rain{display:none}#flash.on{animation:none}}
 

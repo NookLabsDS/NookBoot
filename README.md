@@ -25,6 +25,10 @@ Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, ef
 
 La più recente è in alto.
 
+### 1.17.4 · 24 dicembre 2026
+- Schermata finale: nuovo tasto "Scatta nuova foto", che tiene quella appena fatta. "Rifai" è sotto la foto e chiede conferma prima di cancellare.
+- Tolto il quadrato verde dall'anteprima: era il riquadro di messa a fuoco di digiCamControl. Il programma ora chiede l'immagine originale della macchina, senza riquadro e senza una seconda compressione.
+
 ### 1.17.3 · 24 dicembre 2026
 - Sfondo senza telo: persona più nitida dal vivo, schermo degli ospiti più definito e niente scie quando ci si muove.
 

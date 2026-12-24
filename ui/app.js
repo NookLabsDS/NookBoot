@@ -231,7 +231,7 @@ async function peekHome() {
   }
   if (peekWhat === 'fine') {
     const o = (await compose(C.layouts[0], studio, C)).share; if (!peek || n !== peekRun) return;
-    return show('solid', el('div', { className: 'review' }, el('div', { className: 'out' }, o), el('div', { className: 'side' }, el('h2', { textContent: C.qrText }), el('div', { className: 'big' }, btn('Stampa'), btn('Fine', null, 'sec')))));
+    return show('solid', el('div', { className: 'review' }, el('div', { className: 'left' }, el('div', { className: 'out' }, o), el('div', { className: 'redo' }, btn('Non ti piace? Rifai', null, 'link'))), el('div', { className: 'side' }, el('h2', { textContent: C.qrText }), el('div', { className: 'big' }, btn('Scatta nuova foto'), btn('Fine', null, 'sec')))));
   }
   show('home', ...homeKids(Object.keys(MODES).filter((m) => C.modes[m])));
 }
@@ -421,7 +421,7 @@ async function scanFlow(id) {
     flash(); stage.getContext('2d').drawImage(out, 0, 0, stage.width, stage.height); await sleep(1300); check(id);
   } finally { if (id === run) frozen = false; }
   show('solid', rain(), el('h2', { textContent: festaOf(C).preparo }));
-  await review(id, { mode: 'photo', layout: 'singola', shots: [out], filter: 'nessuno' });
+  await review(id, { mode: 'photo', again: 'scan', layout: 'singola', shots: [out], filter: 'nessuno' });
 }
 
 const GW = 600, GH = 400;
@@ -516,7 +516,11 @@ async function review(id, r) {
   };
   await build(); check(id);
   music(C); if (C.readyText) setTimeout(() => { if (id === run) say(C, C.readyText); }, C.readyMusic ? 2400 : 0);
-  const done = btn('Fine', () => thanks(id)), again = btn('Rifai', async () => { const s = saved; begin(r.mode); if (s) api.deleteSession(s.id); }, 'sec');
+  const kind = r.again || r.mode, IT = { photo: ['Scatta nuova foto', 'questa foto'], gif: ['Fai un\'altra GIF', 'questa GIF'], boomerang: ['Fai un altro boomerang', 'questo boomerang'], video: ['Fai un altro video', 'questo video'] }[r.mode];
+  const done = btn('Fine', () => thanks(id), 'sec'), more = btn(IT[0], () => begin(kind)); // quella appena fatta resta salvata
+  // Rifai butta via lo scatto: sta sotto la foto, lontano dagli altri tasti, e chiede conferma
+  const redo = el('div', { className: 'redo' }), ask = () => { backHome(C.reviewSeconds); redo.replaceChildren(el('span', { textContent: `Cancello ${IT[1]}?` }), btn('Sì, cancella e rifai', () => { const s = saved; begin(kind); if (s) api.deleteSession(s.id); }, 'sure'), btn('No, tienila'.replace('tienila', r.mode === 'photo' || r.mode === 'gif' ? 'tienila' : 'tienilo'), calm)); };
+  function calm() { redo.replaceChildren(btn('Non ti piace? Rifai', ask, 'link')); } calm();
   const side = el('div', { className: 'side' }, el('h2', { textContent: { photo: 'Che bella foto!', gif: 'La tua GIF è pronta', boomerang: 'Il tuo boomerang è pronto', video: 'Il tuo video è pronto' }[r.mode] }));
   if (r.mode === 'photo') {
     if (C.filters) {
@@ -533,14 +537,14 @@ async function review(id, r) {
   }
   if (r.mode === 'photo' && C.printOn) side.append(printBox(() => queue.then(async () => ({ id: saved.id, data: await jpg(printable(sheet.print), 0.96) })), id));
   const filters = side.querySelector('.filters');
-  side.append(qrs, ...(filters ? [filters] : []), el('div', { className: 'big' }, done, again));
+  side.append(qrs, ...(filters ? [filters] : []), el('div', { className: 'big' }, more, done));
   const q = await api.qr(saved.token); check(id);
   if (q?.img) {
     if (q.wifi) qrs.append(el('div', {}, el('img', { src: q.wifi, alt: '' }), '1. Entra nel Wi-Fi'));
     qrs.append(el('div', {}, el('img', { src: q.img, alt: '' }), q.wifi ? '2. ' + C.qrText : C.qrText));
     qrs.dataset.url = q.url;
   } else if (q?.error) qrs.append(el('p', { textContent: 'QR non disponibile: ' + q.error }));
-  show('solid', el('div', { className: 'review' }, out, side));
+  show('solid', el('div', { className: 'review' }, el('div', { className: 'left' }, out, redo), side));
   backHome(C.reviewSeconds);
   if (r.mode === 'photo' && C.printOn && C.autoPrint) side.querySelector('.doprint').click();
 }
