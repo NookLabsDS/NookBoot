@@ -81,12 +81,14 @@ const CUTLIVE = CUT.replace('i=-3;i<=3', 'i=-2;i<=2').replace('j=-3;j<=3', 'j=-2
 let cutProg = null, liveProg = null, cutFrom = null, held = null, heldAt = 0, heldTook = 80, heldStamp = null;
 // Dal vivo: figura rapida e ritaglio sulla scheda grafica, a ogni immagine nuova. Un po' della figura di prima toglie il tremolio dei bordi
 let live = null, soft = null;
+export const liveSize = { w: 1056 }; // larghezza del ritaglio dal vivo, quella dello schermo degli ospiti
 function cutLive(src, W, H) {
   live ||= new Figure(); if (!live.g) return null;
-  const s = Math.min(1, 1056 / W); wide.getContext('2d', { willReadFrequently: true }).drawImage(src, 0, 0, 256, 144);
+  wide.getContext('2d', { willReadFrequently: true }).drawImage(src, 0, 0, 256, 144);
   const r = quick.segment(wide), a = r.confidenceMasks[0].getAsFloat32Array(), old = soft; if (!old) soft = new Uint8Array(a.length);
-  for (let i = 0; i < a.length; i++) { const v = a[i] * 255; soft[i] = old ? v * 0.72 + old[i] * 0.28 : v; } r.close();
-  return live.draw(src, Math.round(W * s), Math.round(H * s), soft, 256, 144);
+  for (let i = 0; i < a.length; i++) { const v = a[i] * 255; soft[i] = old && Math.abs(v - old[i]) < 90 ? v * 0.72 + old[i] * 0.28 : v; // chi si muove non lascia scie
+  } r.close();
+  return live.draw(src, W, H, soft, 256, 144, Math.max(liveSize.w, Math.min(W, 1056)));
 }
 export const bodyReady = () => !!(quick || net);
 export function cutout(T, src, still, stamp) {

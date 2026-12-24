@@ -5,7 +5,7 @@ import { rim, arrange, holes, THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS,
 import { FESTE, festaId, festaOf, ornaments, corners } from './feste.js';
 import { LOOK, READYMADE, snapshot } from './occasioni.js';
 import { EFFECTS, SLOTS, TOPICS, byTopic, drawEffects, effectIcon, Faces, speed } from './effetti.js';
-import { loadBody, bodyReady, cutout } from './vestiti.js';
+import { loadBody, bodyReady, cutout, liveSize } from './vestiti.js';
 import { drawDemo, poses, studio } from './persone.js';
 import { fixLight } from './luce.js';
 import { tools } from './filtri.js';
@@ -106,13 +106,20 @@ let peek = false; // la schermata iniziale si vede in piccolo nelle impostazioni
 let inGuest = false, recording = null; // in registrazione lo schermo ricopia il video già composto
 // Si ridisegna quando arriva un'immagine nuova, non a ogni giro dello schermo: la Canon ne manda molte meno di 60 al secondo
 let drawn = { src: null, stamp: -1, at: 0 };
+// Con una scheda grafica vera lo schermo degli ospiti è più definito; con gli effetti addosso resta alla misura leggera
+let sharp = null;
+function stageSize() {
+  sharp ??= gpuName() !== '' && innerHeight * devicePixelRatio > 760;
+  const w = sharp && inGuest && !fxNow.length && !recording ? 1584 : 1056; if (stage.width !== w && !frozen) { stage.width = w; stage.height = (w * 2) / 3; } liveSize.w = stage.width;
+}
 function tick(t) {
   requestAnimationFrame(tick);
   const reflex = source === 'dslr', now = shown(), fresh = reflex || now === match ? now.stamp !== drawn.stamp || now.src !== drawn.src : true;
   if (!recording && t - drawn.at < (fresh ? (reflex || now === match ? 0 : 30) : fxNow.length ? 45 : 150)) return; // gli effetti animati si muovono anche tra un'immagine e l'altra
   drawn = { src: now.src, stamp: now.stamp, at: t };
   if (source === 'demo') drawDemo(t, demo);
-  if (recording) { stage.getContext('2d').drawImage(recording, 0, 0); return; }
+  stageSize();
+  if (recording) { stage.getContext('2d').drawImage(recording, 0, 0, stage.width, stage.height); return; }
   if (!live.src || frozen || covered() || !dim(live.src)[0]) return;
   try { if (!inGuest) treat(now.src, 0, mini); if (inGuest || peek) treat(now.src, 0, stage, inGuest ? bdImg : null); } catch {}
 }
@@ -753,9 +760,12 @@ const select = (k, opts, after) => { const s = el('select', { onchange: async (e
 function dropFrame() { if (stockItem(C.background || '')?.festa) set('background', ''); }
 // Scheda grafica: Chromium la usa da solo; qui si vede se lavora davvero e, se dà problemi, si spegne
 const gpuPick = () => { const s = el('select', { onchange: async () => { await flush(); toast('Riavvio il programma…'); await api.gpu(s.value); } }, el('option', { value: 'auto', textContent: 'Automatica' }), el('option', { value: 'off', textContent: 'Spenta' })); s.value = I.gpu.mode; return s; };
-function gpuText() {
+const gpuName = () => { // vuoto se i conti li fa il processore
   const g = canvas(8, 8).getContext('webgl'), x = g?.getExtension('WEBGL_debug_renderer_info'), n = x ? String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; g?.getExtension('WEBGL_lose_context')?.loseContext();
-  const real = n && !/swiftshader|llvmpipe|basic render|software/i.test(n), name = (n.match(/ANGLE \([^,]*, ([^,(]*)/)?.[1] || n).trim(), v = speed.info;
+  return /swiftshader|llvmpipe|basic render|software/i.test(n) ? '' : n;
+};
+function gpuText() {
+  const real = gpuName(), name = (real.match(/ANGLE \([^,]*, ([^,(]*)/)?.[1] || real).trim(), v = speed.info;
   return (real ? `In uso: ${name}.` : 'Il programma non trova una scheda grafica utilizzabile e fa tutto il processore: va più lento. Di solito manca il driver della scheda video in Windows.')
     + (v ? ` Ricerca dei visi: ${v.on === 'GPU' ? `scheda grafica, ${v.gpuMs}` : `processore, ${v.ms}`} millesimi di secondo.` : '') + ' Se vedi difetti sullo schermo, spegnila. Cambiandola il programma si riavvia.';
 }
