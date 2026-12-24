@@ -5,7 +5,7 @@ import { rim, arrange, holes, THEMES, FONTS, DECOR, LAYOUTS, layoutsOf, FILTERS,
 import { FESTE, festaId, festaOf, ornaments, corners } from './feste.js';
 import { LOOK, READYMADE, snapshot } from './occasioni.js';
 import { EFFECTS, SLOTS, TOPICS, byTopic, drawEffects, effectIcon, Faces, speed } from './effetti.js';
-import { loadBody, bodyReady, cutout, liveSize } from './vestiti.js';
+import { loadBody, bodyReady, cutout, liveSize, clothSeen, resetCloth } from './vestiti.js';
 import { drawDemo, poses, studio } from './persone.js';
 import { fixLight } from './luce.js';
 import { tools } from './filtri.js';
@@ -91,7 +91,7 @@ function treat(src, w, target, bg = bdImg, seen = null) { // seen: visi già tro
   const c = target || canvas(w, (w * 2) / 3), fine = target ? 0 : c.width > 1200 ? 2 : 1; // 0 dal vivo, 1 fotogramma di GIF e boomerang, 2 foto
   const g = c.getContext('2d');
   const b = { x: 0, y: 0, w: c.width, h: c.height }, test = poses.includes(src); if (target && bg) bg = small(bg, c.width, c.height);
-  if (C.chroma && bg) { cover(g, bg, b); cover(g, C.keyMode === 'persona' && bodyReady() && !test ? cutout(tools(), src, fine, match?.src === src ? match.stamp : source === 'dslr' ? live.stamp : undefined) : chroma.key(src, C, !target), b); } else cover(g, src, b);
+  if (C.chroma && bg) { cover(g, bg, b); cover(g, C.keyMode !== 'telo' && bodyReady() && !test ? cutout(src, fine, match?.src === src ? match.stamp : source === 'dslr' ? live.stamp : undefined, C.keyMode === 'auto') : chroma.key(src, C, !target), b); } else cover(g, src, b);
   if (fxNow.length && faces.net && !test) {
     const [w0, h0] = dim(src), k = Math.max(c.width / w0, c.height / h0), W = w0 * k, H = h0 * k;
     let list = [];
@@ -674,6 +674,8 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('contextmenu', (e) => e.preventDefault());
 
+// Chi riconosce le persone serve sia senza telo sia per la scelta automatica
+const needBody = () => { if (C.chroma && C.keyMode !== 'telo') loadBody().catch((e) => { console.error(e); toast('Le persone non si riconoscono su questo PC: uso solo il telo verde'); }); };
 async function enter() {
   const ms = Object.values(C.modes).some(Boolean);
   if (!ms) return toast('Attiva almeno una modalità nella scheda Evento');
@@ -682,7 +684,7 @@ async function enter() {
   peekStop(); backStop(); filmStop = true; applyTheme(); inGuest = true; $('#operator').hidden = true; guest.hidden = false;
   await api.kiosk(true); home();
   if (C.fx) faces.load().then(() => (C.fxGuest ? fxAllowed() : C.fxFixed).some((k) => EFFECTS[k]?.v || EFFECTS[k]?.c) && loadBody()).catch((e) => console.error(e));
-  if (C.chroma && C.keyMode === 'persona') loadBody().catch((e) => { console.error(e); toast('Lo sfondo senza telo non parte su questo PC: uso il telo verde'); });
+  needBody();
 }
 async function leave() {
   guard();
@@ -926,6 +928,7 @@ const TABS = {
     row('Filtri foto', tick2('filters')), row('Galleria per gli ospiti', tick2('gallery'), 'Se la attivi, tutti possono vedere e scaricare gli scatti di tutti.'),
     row('PIN per uscire', el('input', { type: 'text', inputMode: 'numeric', maxLength: 8, value: C.pin, oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, ''); set('pin', e.target.value); } }), 'Vuoto: nessun PIN. Se lo dimentichi: tocca Esci e tieni premuta la scritta "PIN operatore" per 8 secondi.'),
     row('Tastiera a schermo', tick2('osk', oskMode), 'Compare quando tocchi un campo da scrivere.'),
+    row('Apri NookBooth con Windows', el('input', { type: 'checkbox', checked: C.autoStart, onchange: async (e) => { const on = (C.autoStart = e.target.checked), ok = await api.autoStart(on); toast(I.portable ? 'Prima tocca Installa sul PC, in basso a sinistra' : !ok ? 'Windows non me lo permette' : on ? 'NookBooth si apre da solo all\'accensione del PC' : 'NookBooth non si apre più da solo', 5000); } }), 'Quando accendi il PC il programma si apre da solo.'),
     row('Icona sul desktop', btn('Metti l\'icona', async () => toast(I.portable ? 'Prima tocca Installa sul PC, in basso a sinistra' : (await api.desktopIcon()) ? 'L\'icona NookBooth è sul desktop' : 'Non riesco a creare l\'icona', 6000), 'btn')),
     row('Aggiornamenti da GitHub', text('repo'), 'Nome utente e progetto, separati da una barra.')]],
   camera: ['Fotocamera', async () => {
@@ -1012,10 +1015,14 @@ const TABS = {
         mini.style.cursor = ''; bdImg = old; set('keyAuto', false); set('keyColor', '#' + m.map((x) => x.toString(16).padStart(2, '0')).join(''), { redraw: true });
       }, { once: true });
     }, 'btn');
-    return [...head('Sfondo verde', C.keyMode === 'persona' ? 'Le persone vengono ritagliate da sole e messe davanti allo sfondo scelto. L\'anteprima a destra mostra il risultato.' : 'Serve un telo verde o blu, teso e illuminato in modo uniforme. L\'anteprima a destra mostra il risultato.'),
-      row('Attivo', tick2('chroma', previewBackdrop)),
-      row('Come riconosce le persone', select('keyMode', [['telo', 'Con il telo verde o blu'], ['persona', 'Senza telo, riconosce le persone']], async () => { if (C.keyMode === 'persona') try { await loadBody(); } catch (e) { console.error(e); toast('Non parte su questo PC: resta il telo verde'); set('keyMode', 'telo'); } openTab(tab); }), C.keyMode === 'persona' ? 'Funziona con qualsiasi parete. Meglio se dietro non passa nessuno e la luce è buona. Dal vivo l\'immagine può andare un po\' più lenta, la foto finale è precisa.' : 'Più fluido e preciso dal vivo, ma serve il telo.'),
-      ...(C.keyMode === 'persona' ? [] : [row('Trova il telo da solo', el('input', { type: 'checkbox', checked: C.keyAuto, onchange: (e) => set('keyAuto', e.target.checked, { redraw: true }) }), 'Misura il colore del telo in ogni foto. Il telo deve arrivare ai lati e in alto nell\'inquadratura.'),
+    const auto = C.keyMode === 'auto', now = el('div', { className: 'hint', id: 'clothNow' }); needBody();
+    const say = () => { const t = !C.chroma || !bodyReady() ? null : clothSeen(); now.textContent = !C.chroma ? '' : t === null ? 'Sto guardando se dietro c\'è il telo…' : t ? 'Adesso: telo trovato, uso quello.' : 'Adesso: nessun telo, riconosco le persone.'; };
+    if (auto) { say(); const w = setInterval(() => { if (now.isConnected) say(); else clearInterval(w); }, 700); }
+    return [...head('Sfondo verde', { auto: 'Fa tutto da solo: se dietro c\'è il telo verde o blu usa quello, altrimenti riconosce le persone. L\'anteprima a destra mostra il risultato.', persona: 'Le persone vengono ritagliate da sole e messe davanti allo sfondo scelto. L\'anteprima a destra mostra il risultato.' }[C.keyMode] || 'Serve un telo verde o blu, teso e illuminato in modo uniforme. L\'anteprima a destra mostra il risultato.'),
+      row('Attivo', tick2('chroma', () => { needBody(); previewBackdrop(); })),
+      row('Come riconosce le persone', select('keyMode', [['auto', 'Automatico'], ['telo', 'Con il telo, regolato a mano'], ['persona', 'Sempre senza telo']], async () => { resetCloth(); if (C.keyMode !== 'telo') try { await loadBody(); } catch (e) { console.error(e); toast('Non parte su questo PC: resta il telo verde'); set('keyMode', 'telo'); } openTab(tab); }), { auto: 'Niente da regolare: colore, pieghe e ombre del telo si misurano da soli in ogni foto. Con il telo i bordi sono più precisi.', persona: 'Funziona con qualsiasi parete. Meglio se dietro non passa nessuno e la luce è buona.' }[C.keyMode] || 'Da usare solo se l\'automatico non ti convince.'),
+      ...(auto ? [now] : []),
+      ...(C.keyMode !== 'telo' ? [] : [row('Trova il telo da solo', el('input', { type: 'checkbox', checked: C.keyAuto, onchange: (e) => set('keyAuto', e.target.checked, { redraw: true }) }), 'Misura il colore del telo in ogni foto. Il telo deve arrivare ai lati e in alto nell\'inquadratura.'),
         ...(C.keyAuto ? [] : [row('Colore del telo', el('div', { className: 'row' }, color('keyColor'), pickKey))]),
       row('Tolleranza', range('keyTol', 5, 90), 'Alzala se resta del verde, abbassala se spariscono pezzi di persona.'), row('Morbidezza bordi', range('keySoft', 1, 50))]),
       row('Gli ospiti scelgono lo sfondo', tick2('bdGuest'), 'Senza spunta si usa sempre lo sfondo toccato qui sotto.'),

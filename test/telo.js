@@ -1,0 +1,24 @@
+// Sfondo automatico: con il telo sgualcito usa il telo, con una stanza dietro riconosce le persone; il telo cambia sul momento.
+const {_electron}=require('playwright');const fs=require('fs');const T=process.env.T,D=T+'/d28';fs.rmSync(D,{recursive:true,force:true});fs.mkdirSync(D,{recursive:true});fs.mkdirSync(T+'/l',{recursive:true});
+fs.writeFileSync(D+'/impostazioni.json',JSON.stringify({look:8,keyMode:'persona',fx:false,sharePort:8158,countdown:1,pin:'',layouts:['singola'],chroma:true,bdFixed:'f:stock:scene/mercatino',hello:false}));
+(async()=>{const app=await _electron.launch({executablePath:T+'/u/build/NookBooth-linux-x64/NookBooth',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'],env:{...process.env,NOOKBOOTH_DIR:D,NOOKBOOTH_TEST:'1',NOOKBOOTH_USERDATA:T+'/ud28',NOOKBOOTH_UPDATE_URL:'http://127.0.0.1:5998'}});
+let bad=0;const ok=(n,v)=>{console.log(v?'ok':'NO',n);if(!v)bad++};const w=await app.firstWindow();w.setDefaultTimeout(30000);w.on('pageerror',e=>{bad++;console.log('ERR',e.message)});await w.waitForSelector('#camStatus.ok');
+const r=await w.evaluate(async()=>{const V=await import('./vestiti.js'),R=await import('./render.js');await V.loadBody();const o=[],W=1056,H=704,load=async u=>{const i=new Image();i.src=u;await i.decode();return i};
+const cv=(w=W,h=H)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const scena=async(n,dietro)=>{const c=cv(),g=c.getContext('2d',{willReadFrequently:true});R.cover(g,await load('persone/'+n+'.webp'),{x:0,y:0,w:W,h:H});const d=g.getImageData(0,0,W,H),P=d.data,k=[...P.slice(16,19)],dk=k[1]-Math.max(k[0],k[2]);
+ const s=cv(),q=s.getContext('2d',{willReadFrequently:true});q.filter='blur(2px)';R.cover(q,await load('stock/scene/baita-o.webp'),{x:0,y:0,w:W,h:H});const S=q.getImageData(0,0,W,H).data,A=new Float32Array(W*H);
+ for(let i=0;i<W*H;i++){const j=i*4,x=i%W,y=i/W|0,a=1-Math.max(0,Math.min(1,((P[j+1]-Math.max(P[j],P[j+2]))/dk-.06)/.86));A[i]=a;const l=(.5+.5*x/W)*(1+.22*Math.sin(x/23+y/60)*Math.sin(y/95+1)+.1*Math.sin(x/9+y/14)),verde=dietro==='verde',B=verde||dietro==='blu'?[62*l,(verde?168:84)*l,(verde?84:168)*l]:[S[j],S[j+1],S[j+2]];
+  for(let z=0;z<3;z++){let f=a>.02?Math.max(0,Math.min(255,(P[j+z]-(1-a)*k[z])/a)):0;if(z===1)f=Math.min(f,Math.max(P[j],P[j+2]));P[j+z]=f*a+B[z]*(1-a)}}
+ g.putImageData(d,0,0);return{img:await createImageBitmap(await new Promise(r=>c.toBlob(r,'image/jpeg',.6))),A}};
+const errore=(c,A)=>{const q=cv().getContext('2d',{willReadFrequently:true});q.drawImage(c,0,0,W,H);const D=q.getImageData(0,0,W,H).data;let e=0,v=0;for(let i=0;i<W*H;i++){e+=Math.abs(D[i*4+3]/255-A[i]);if(D[i*4+3]>120&&D[i*4+1]>Math.max(D[i*4],D[i*4+2])+40)v++}return{e:e/W/H*100,v}};
+let st=1;for(const [n,b] of [[1,'verde'],[2,'verde'],[4,'blu'],[3,'stanza']]){const s=await scena(n,b);V.resetCloth();for(const fine of [0,1,2]){const c=V.cutout(s.img,fine,st++,true);o.push({n,b,fine,...errore(c,s.A),telo:fine?null:V.clothSeen()})}}
+// telo tolto durante la festa: cambia, ma non alla prima immagine
+const a=await scena(1,'verde'),z=await scena(1,'stanza'),giri=[];V.resetCloth();V.cutout(a.img,0,st++,true);giri.push(V.clothSeen());for(let i=0;i<4;i++){await new Promise(r=>setTimeout(r,330));V.cutout(z.img,0,st++,true);giri.push(V.clothSeen())}
+return{o,giri}});
+for(const x of r.o){const lim=x.b==='stanza'?3:1.2;ok(`${x.b} posa ${x.n} ${['dal vivo','GIF','foto'][x.fine]}: errore ${x.e.toFixed(2)}%, punti verdi ${x.v}`,x.e<lim&&x.v<400&&(x.fine||x.telo===(x.b!=='stanza')))}
+ok('cambia da solo senza saltare '+r.giri,r.giri[0]===true&&r.giri[1]===true&&r.giri[4]===false);
+await w.click('#tabs button:text-is("Sfondo verde")');await w.waitForTimeout(3500);const c=JSON.parse(fs.readFileSync(D+'/impostazioni.json'));const S=w.locator('.f:has(label:text-is("Come riconosce le persone")) select');
+ok('chi aggiorna passa all\'automatico',await S.inputValue()==='auto');ok('dice che cosa usa',/telo trovato/.test(await w.textContent('#clothNow')));ok('niente cursori',await w.locator('label:text-is("Tolleranza")').count()===0);await w.screenshot({path:T+'/l/telo1.png'});
+await S.selectOption('telo');await w.waitForTimeout(1200);ok('si torna a mano',await w.locator('label:text-is("Tolleranza")').count()===1&&JSON.parse(fs.readFileSync(D+'/impostazioni.json')).keyMode==='telo');await S.selectOption('auto');await w.waitForTimeout(900);
+await w.click('#start');await w.click('#screen button:text-is("Foto")');await w.click('.cards button:has-text("Mercatino")');await w.waitForSelector('.review .qrs img',{timeout:60000});await w.waitForTimeout(800);await w.screenshot({path:T+'/l/telo2.png'});
+console.log(bad?'FAIL '+bad:'TUTTO OK');process.exit(bad?1:0)})().catch(e=>{console.log('FAIL',e.message.slice(0,500));process.exit(1)})

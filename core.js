@@ -47,9 +47,9 @@ const DEFAULTS = {
   homeTitle: '', homeTitleOn: true, homeFont: '', homeTitleSize: 100, homeBg: '', homeInk: '', homeBtn: '', homeBtnInk: '', homeBtnSize: 100, homeShape: 'morbidi',
   homeDecor: '', homeImage: '', homeShade: 62, homePos: 'basso', homeLogo: '', homeNames: {}, galleryText: '',
   logo: '', background: '', overlayL: '', overlayP: '',
-  chroma: false, keyMode: 'telo', keyAuto: true, bdGuest: true, bdFixed: 'bosco', bdOff: [...SCENES], keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
+  chroma: false, keyMode: 'auto', keyAuto: true, bdGuest: true, bdFixed: 'bosco', bdOff: [...SCENES], keyColor: '#2fae4a', keyTol: 32, keySoft: 14, backdrops: [],
   printOn: true, printer: '', paper: '10x15', printV: 2, autoPrint: false, maxCopies: 3, zoom: 100,
-  repo: 'NookLabsDS/NookBoot',
+  repo: 'NookLabsDS/NookBoot', autoStart: true,
   shareOn: true, sharePort: 8095, shareIp: '', wifiName: '', wifiPass: '',
 };
 
@@ -91,6 +91,7 @@ function loadCfg() {
     cfg.look = 8; const photo = (o) => { if (o.theme !== 'natale' || o.decor !== 'ghirlanda' || o.background) return o; return { ...o, background: 'stock:sfondi/velluto', decor: 'nessuna', custom: (o.custom || []).map((m) => (m.style && (m.style.theme || m.style.decor) && m.style.background === undefined ? { ...m, style: { ...m.style, background: '' } } : m)) }; };
     const p = photo(cfg); cfg.background = p.background; cfg.decor = p.decor; cfg.custom = p.custom; cfg.occasions = (cfg.occasions || []).map((o) => (o.look ? { ...o, look: photo({ theme: 'natale', decor: 'ghirlanda', ...o.look }) } : o));
   }
+  if (cfg.look < 9) { cfg.look = 9; cfg.keyMode = 'auto'; } // 1.17.5: telo o niente telo lo capisce il programma
   if (!c.printV) cfg.paper = '10x15'; // dalla 1.2.3 la carta giusta si trova da sola
 }
 
@@ -189,7 +190,8 @@ handle('kiosk', (on) => {
 
 // ---------- aggiornamenti ----------
 let found = null;
-handle('update-ready', () => { updater.confirm(); updater.desktopIcon(); });
+handle('update-ready', () => { updater.confirm(); updater.desktopIcon(); updater.autoStart(cfg.autoStart); });
+handle('auto-start', (on) => { cfg.autoStart = !!on; writeJson(cfgFile(), cfg); return updater.autoStart(cfg.autoStart); });
 handle('desktop-icon', () => updater.desktopIcon(true));
 handle('update-check', async () => { found = null; const r = await updater.check(cfg.repo); if (r.version) found = r; return r; });
 handle('update-install', async () => {

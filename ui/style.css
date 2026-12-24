@@ -19,6 +19,10 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 button{touch-action:manipulation}
+/* Barre di scorrimento: sottili, tonde, senza frecce; per gli ospiti nel colore del tema */
+::-webkit-scrollbar{width:10px;height:10px;background:transparent}::-webkit-scrollbar-button,::-webkit-scrollbar-corner{display:none;background:transparent}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px;border:2px solid transparent;background-clip:padding-box;min-height:48px}
+#guest ::-webkit-scrollbar-thumb{background-color:color-mix(in srgb,var(--ink) 60%,transparent)}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--text);font:16px/1.45 Bricolage,"Segoe UI",sans-serif;user-select:none}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0}
@@ -28,7 +32,7 @@ button{cursor:pointer;border:0}
 #operator{display:grid;grid-template-columns:220px minmax(0,1fr) 320px;height:100%}
 nav{overflow:hidden;background:var(--deep);padding:22px 14px;display:flex;flex-direction:column;gap:10px}
 .brand{font-size:26px;font-weight:700;padding:0 10px 14px}.brand b{color:var(--mint)}
-#tabs{display:grid;gap:2px;flex:1 1 0;min-height:0;align-content:start;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#tabs{display:grid;gap:2px;flex:1 1 0;min-height:0;align-content:start;overflow-y:auto}
 nav>:not(#tabs){flex:none}#update,#quit{white-space:nowrap;font-size:15px;padding-left:6px!important;padding-right:6px!important}
 #tabs button{background:none;text-align:left;padding:10px;min-height:46px;border-radius:8px;color:var(--dim)}
 #tabs button:hover{color:var(--text)}
@@ -180,7 +184,7 @@ body.osk #peek{width:250px;margin-left:auto}
 #corner{position:absolute;left:0;top:0;width:110px;height:110px}
 #exit{display:none;position:absolute;left:2.2vh;top:2.2vh;background:rgba(0,0,0,.5);color:#fff;font-size:clamp(16px,2.2vh,24px);font-weight:600;padding:1.4vh 2.6vh;min-height:48px;border-radius:9vh}
 .home #exit,.solid #exit,.shooting #exit{display:block}.shooting #exit{opacity:.55}
-.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(24vh,1fr));gap:2vh;width:100%;overflow:auto;flex:1;align-content:start}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(24vh,1fr));gap:2vh;width:100%;overflow:auto;flex:1;align-content:start;padding:0 2.4vh;box-sizing:border-box}
 .gal button{background:none;padding:0;height:24vh}.gal img,.gal video{width:100%;height:100%;object-fit:contain}
 .pad button,.hold{touch-action:none}.hold{padding:1vh 4vh}
 .pad{display:grid;grid-template-columns:repeat(3,11vh);gap:1.4vh}.pad button{height:10vh;min-width:0;padding:0}

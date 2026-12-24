@@ -25,6 +25,12 @@ Photobooth per Windows: foto, GIF, boomerang, video, scansione, sfondo verde, ef
 
 La più recente è in alto.
 
+### 1.17.5 · 24 dicembre 2026
+- Sfondo verde automatico: il programma capisce da solo se dietro c'è il telo e misura colore, pieghe e ombre in ogni foto. Non c'è niente da regolare; volendo si torna a mano nella scheda "Sfondo verde".
+- Bordi più morbidi attorno alle persone, con e senza telo, e niente alone verde su capelli e vestiti.
+- Barre di scorrimento sottili e in tinta con il tema.
+- NookBooth si apre da solo quando si accende il PC. Si spegne con la spunta "Apri NookBooth con Windows" nella scheda "Evento".
+
 ### 1.17.4 · 24 dicembre 2026
 - Schermata finale: nuovo tasto "Scatta nuova foto", che tiene quella appena fatta. "Rifai" è sotto la foto e chiede conferma prima di cancellare.
 - Tolto il quadrato verde dall'anteprima: era il riquadro di messa a fuoco di digiCamControl. Il programma ora chiede l'immagine originale della macchina, senza riquadro e senza una seconda compressione.

@@ -5,6 +5,7 @@ export const CLOTHES = ['babbo', 'elfo', 'renna', 'maglione', 'smoking', 'sposo'
 export const HAIR = { biondo: '#e9c46a', platino: '#f1ebdd', rame: '#c4501a', rosso: '#d0101e', rosa: '#ff6fb5', viola: '#8b3fe0', blu: '#1f62ff', turchese: '#14c8c0', verde: '#22b455', nero: '#17161a', argento: '#b9c0cc', arcobaleno: '*' };
 import { motore } from './effetti.js';
 import { Figure } from './figura.js';
+import { Telo, readCloth } from './telo.js';
 const sheets = {};
 export const clothPic = (k) => (sheets[k] ||= Object.assign(new Image(), { src: new URL(`vestiti/${k}.webp`, import.meta.url).href }));
 let net = null, quick = null, ready = null, last = 0, took = 60, mask = null, bodies = [], tiny = null, look = null;
@@ -18,12 +19,7 @@ export function loadBody() {
 }
 const N = 256;
 let buf = null;
-const wide = canvas(256, 144), wideOut = canvas(256, 144);
-function outline(src) { // come classify, ma riempie solo il blu
-  wide.getContext('2d', { willReadFrequently: true }).drawImage(src, 0, 0, 256, 144);
-  const r = quick.segment(wide), a = r.confidenceMasks[0].getAsFloat32Array(), g = wideOut.getContext('2d', { willReadFrequently: true }), d = g.createImageData(256, 144), q = d.data;
-  for (let i = 0, k = 0; i < a.length; i++, k += 4) { q[k + 2] = a[i] * 255; q[k + 3] = 255; } g.putImageData(d, 0, 0); r.close(); return wideOut;
-}
+const wide = canvas(256, 144);
 // Rosso = vestiti, verde = capelli, blu = persona intera
 function classify(src) {
   const r = net.segment(src), m = r.confidenceMasks, w = m[0].width, h = m[0].height, a = m[4].getAsFloat32Array(), b = m[1].getAsFloat32Array(), s = m[0].getAsFloat32Array();
@@ -72,38 +68,60 @@ export function dress(T, g, W, H, people, cloth, hair, still) {
   const off = T.attribute(prog, 'p', 2, [-1, -1, 1, -1, -1, 1, 1, 1]); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); g.drawImage(T.box, 0, 0, W, H); off(); used.forEach((x) => gl.deleteTexture(x));
 }
 
-// ---------- persona ritagliata, senza telo verde ----------
-const CUT = `precision highp float;varying vec2 v;uniform sampler2D img,mask;uniform vec2 px;void main(){vec3 c=texture2D(img,v).rgb;float s=0.,w=0.;
- for(int i=-3;i<=3;i++)for(int j=-3;j<=3;j++){vec2 o=vec2(float(i),float(j))*px;vec3 d=texture2D(img,v+o).rgb-c;float k=exp(-dot(d,d)*38.-float(i*i+j*j)*.10);s+=texture2D(mask,v+o).b*k;w+=k;}
- float m=texture2D(mask,v).b,a=mix(s/w,m,.25);a=smoothstep(.42,.80,a);gl_FragColor=vec4(c*a,a);}`;
-// Dal vivo metà conti (25 punti invece di 49) e bordo un po' più stretto, perché la figura rapida è più larga del vero
-const CUTLIVE = CUT.replace('i=-3;i<=3', 'i=-2;i<=2').replace('j=-3;j<=3', 'j=-2;j<=2').replace('vec2(float(i),float(j))*px', 'vec2(float(i),float(j))*px*1.4').replace('.42,.80', '.56,.92');
-let cutProg = null, liveProg = null, cutFrom = null, held = null, heldAt = 0, heldTook = 80, heldStamp = null;
-// Dal vivo: figura rapida e ritaglio sulla scheda grafica, a ogni immagine nuova. Un po' della figura di prima toglie il tremolio dei bordi
-let live = null, soft = null;
+// ---------- persona ritagliata: con il telo (telo.js) o senza (figura.js) ----------
 export const liveSize = { w: 1056 }; // larghezza del ritaglio dal vivo, quella dello schermo degli ospiti
-function cutLive(src, W, H) {
-  live ||= new Figure(); if (!live.g) return null;
-  wide.getContext('2d', { willReadFrequently: true }).drawImage(src, 0, 0, 256, 144);
-  const r = quick.segment(wide), a = r.confidenceMasks[0].getAsFloat32Array(), old = soft; if (!old) soft = new Uint8Array(a.length);
-  for (let i = 0; i < a.length; i++) { const v = a[i] * 255; soft[i] = old && Math.abs(v - old[i]) < 90 ? v * 0.72 + old[i] * 0.28 : v; // chi si muove non lascia scie
-  } r.close();
-  return live.draw(src, W, H, soft, 256, 144, Math.max(liveSize.w, Math.min(W, 1056)));
-}
 export const bodyReady = () => !!(quick || net);
-export function cutout(T, src, still, stamp) {
-  const W0 = src.videoWidth || src.width, H0 = src.videoHeight || src.height, now = performance.now();
-  if (!still && held && ((stamp !== undefined && stamp === heldStamp) || (held !== live?.c && now - heldAt < heldTook * 0.8))) return held; // dal vivo figura e contorno sono sempre dello stesso istante
-  if (!still && quick) { if (held === live?.c && now - heldAt < 25) return held; const c = cutLive(src, W0, H0); if (c) { held = c; heldAt = now; heldStamp = stamp; return c; } }
-  const s = Math.min(1, (still ? 2400 : 1056) / W0), w = Math.round(W0 * s), h = Math.round(H0 * s), pic = canvas(w, h); pic.getContext('2d').drawImage(src, 0, 0, w, h);
-  const S = still > 1 ? 1024 : 384, m = canvas(S, Math.round((S * h) / w)), k = m.getContext('2d'), box = canvas(512, 512), q = box.getContext('2d'); k.imageSmoothingQuality = 'high';
-  if (quick) k.drawImage(outline(pic), 0, 0, m.width, m.height); else { q.drawImage(pic, 0, 0, 512, 512); k.drawImage(classify(box), 0, 0, m.width, m.height); }
-  if (still > 1 && net && w > h) for (const x of quick && w <= h * 1.6 ? [0, 1] : [0, 0.5, 1]) { // più da vicino, a riquadri
+// Figura rapida di un'immagine, in byte (256x144); widePx dà la stessa immagine rimpicciolita, per misurare il telo
+export function figure8(src, out = new Uint8Array(256 * 144), old = false) {
+  wide.getContext('2d', { willReadFrequently: true }).drawImage(src, 0, 0, 256, 144); const r = quick.segment(wide), a = r.confidenceMasks[0].getAsFloat32Array();
+  for (let i = 0; i < a.length; i++) { const v = a[i] * 255; out[i] = old && Math.abs(v - out[i]) < 90 ? v * 0.72 + out[i] * 0.28 : v; } // un po' della figura di prima toglie il tremolio, ma chi si muove non lascia scie
+  r.close(); return out;
+}
+export const widePx = () => wide.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, 256, 144).data;
+const makers = {}, maker = (k, T) => (makers[k] ||= new T()); // dal vivo e foto hanno ognuno la sua tela
+// Il telo c'è? Dal vivo si guarda tre volte al secondo e si cambia idea solo dopo tre risposte uguali, così l'immagine non salta
+let cloth = null, clothAt = 0, doubt = 0;
+function watchCloth(m, now) {
+  if (cloth && now - clothAt < 300) return; const c = readCloth(widePx(), m, !!cloth?.on); clothAt = now; if (c.few && cloth) return;
+  if (cloth && c.on !== cloth.on && ++doubt < 3) return; doubt = 0; cloth = c;
+}
+export const clothSeen = () => (cloth ? cloth.on && !!cloth.map : null);
+export const resetCloth = () => { cloth = null; held = null; };
+let held = null, heldAt = 0, heldStamp = null, soft = null;
+function cutLive(src, W, H, auto) {
+  const big = Math.max(liveSize.w, Math.min(W, 1056)), first = !soft; soft ||= new Uint8Array(256 * 144); figure8(src, soft, !first);
+  if (auto) watchCloth(soft, performance.now());
+  return auto && cloth?.map ? maker('teloVivo', Telo).draw(src, W, H, soft, 256, 144, cloth, big) : maker('figuraViva', Figure).draw(src, W, H, soft, 256, 144, big);
+}
+// Figura precisa di una foto: il modello rapido per l'insieme, quello lento più da vicino, a riquadri
+function precise(pic, w, h) {
+  const m = canvas(1024, Math.round((1024 * h) / w)), k = m.getContext('2d', { willReadFrequently: true }), box = canvas(512, 512), q = box.getContext('2d'); k.imageSmoothingQuality = 'high';
+  let near = null; if (quick) { const f = figure8(pic), c = canvas(256, 144), g = c.getContext('2d'), d = g.createImageData(256, 144); for (let i = 0; i < f.length; i++) { d.data[i * 4 + 2] = f[i]; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0); k.drawImage(c, 0, 0, m.width, m.height);
+    near = canvas(64, 36); const e = near.getContext('2d'); e.fillRect(0, 0, 64, 36); e.fillStyle = '#fff'; for (let y = 0; y < 36; y++) for (let x = 0; x < 64; x++) if (f[(y * 4 + 2) * 256 + x * 4 + 2] > 60) e.fillRect(x - 3, y - 3, 7, 7); }
+  else { q.drawImage(pic, 0, 0, 512, 512); k.drawImage(classify(box), 0, 0, m.width, m.height); }
+  if (net && w > h) for (const x of quick && w <= h * 1.6 ? [0, 1] : [0, 0.5, 1]) {
     const x0 = (w - h) * x; q.drawImage(pic, x0, 0, h, h, 0, 0, 512, 512); const c = classify(box), z = canvas(N, N), e = z.getContext('2d'); e.drawImage(c, 0, 0, N, N); e.globalCompositeOperation = 'destination-in'; const f = e.createLinearGradient(0, 0, N, 0); f.addColorStop(0, x ? 'transparent' : '#000'); f.addColorStop(0.18, '#000'); f.addColorStop(0.82, '#000'); f.addColorStop(1, x < 1 ? 'transparent' : '#000'); e.fillStyle = f; e.fillRect(0, 0, N, N);
     k.drawImage(z, (x0 / w) * m.width, 0, (h / w) * m.width, m.height);
   }
-  const gl = T.gl; if (cutFrom !== gl) { cutFrom = gl; const vs = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'; cutProg = T.program(vs, CUT); liveProg = T.program(vs, CUTLIVE); }
-  const prg = quick && still < 2 ? liveProg : cutProg; T.begin(prg, w, h); const used = [T.texture(0, pic), T.texture(1, m)], u = (n) => gl.getUniformLocation(prg, n); gl.uniform1i(u('img'), 0); gl.uniform1i(u('mask'), 1); gl.uniform2f(u('px'), 0.9 / m.width, 0.9 / m.height);
-  const off = T.attribute(prg, 'p', 2, [-1, -1, 1, -1, -1, 1, 1, 1]); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); const out = canvas(w, h); out.getContext('2d').drawImage(T.box, 0, 0); off(); used.forEach((x) => gl.deleteTexture(x));
-  if (!still) { held = out; heldAt = performance.now(); heldTook = heldAt - now; heldStamp = stamp; } return out;
+  if (near) { k.globalCompositeOperation = 'multiply'; k.drawImage(near, 0, 0, m.width, m.height); } // macchie lontane da ogni persona: non sono persone
+  const d = k.getImageData(0, 0, m.width, m.height).data, out = new Uint8Array(m.width * m.height); for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 2]; return { m: out, w: m.width, h: m.height };
+}
+// Senza scheda grafica: figura sfumata e basta, ma la foto non si perde
+function plain(pic, w, h, f) {
+  const c = canvas(f.w, f.h), g = c.getContext('2d'), d = g.createImageData(f.w, f.h); for (let i = 0; i < f.m.length; i++) d.data[i * 4 + 3] = Math.max(0, Math.min(255, (f.m[i] - 128) * 2.5)); g.putImageData(d, 0, 0);
+  const o = canvas(w, h), q = o.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, w, h); q.globalCompositeOperation = 'source-in'; q.drawImage(pic, 0, 0, w, h); return o;
+}
+// still: 0 dal vivo, 1 fotogramma di GIF e boomerang, 2 foto. auto: se dietro c'è il telo si usa quello
+export function cutout(src, still, stamp, auto = false) {
+  const W0 = src.videoWidth || src.width, H0 = src.videoHeight || src.height, now = performance.now();
+  if (!still && quick) { // dal vivo figura e contorno sono sempre dello stesso istante
+    if (held && ((stamp !== undefined && stamp === heldStamp) || now - heldAt < 25)) return held;
+    const c = cutLive(src, W0, H0, auto); if (c) { held = c; heldAt = now; heldStamp = stamp; return c; }
+  }
+  const s = Math.min(1, (still ? 2400 : 1056) / W0), w = Math.round(W0 * s), h = Math.round(H0 * s), pic = canvas(w, h); pic.getContext('2d').drawImage(src, 0, 0, w, h);
+  const copy = (c) => { const o = canvas(w, h); o.getContext('2d').drawImage(c, 0, 0); return o; };
+  if (auto && quick) { // il telo si misura sulla foto stessa: con il flash il colore cambia
+    const m = figure8(pic); let c = readCloth(widePx(), m, !!cloth?.on); if (c.few) c = cloth?.map ? cloth : c; const r = c.map && maker('telo', Telo).draw(pic, w, h, m, 256, 144, c, w, still > 1); if (r) return copy(r);
+  }
+  const f = still < 2 && quick ? { m: figure8(pic), w: 256, h: 144 } : precise(pic, w, h), r = maker('figura', Figure).draw(pic, w, h, f.m, f.w, f.h, w, still > 1); return r ? copy(r) : plain(pic, w, h, f);
 }

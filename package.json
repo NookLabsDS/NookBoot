@@ -1,7 +1,7 @@
 {
   "name": "nookbooth",
   "productName": "NookBooth",
-  "version": "1.17.4",
+  "version": "1.17.5",
   "description": "Photobooth per Windows con Canon, stampa, GIF, video, sfondo verde e QR",
   "author": "NookLabs",
   "main": "main.js",
